@@ -571,6 +571,27 @@ a.mdr-moved-link:hover { text-decoration: underline; }
 .mdr-actions button:focus-visible { outline: 2px solid var(--mdr-current-outline); outline-offset: 1px; }
 .mdr-actions button:disabled { opacity: 0.4; cursor: default; }
 
+/*
+ * Side by side with buttons (.mdr-gutter on .mdr-sbs, plus .mdr-gutter-wide when both sides can be edited): the
+ * gap between the sides widens into a gutter and the buttons sit in it as arrows, always visible, like the IDE's
+ * own diff: >> copies the left block to the right (.mdr-revert), << the right block to the left (.mdr-apply).
+ */
+.mdr-sbs.mdr-gutter { --mdr-gap: 32px; }
+.mdr-sbs.mdr-gutter-wide { --mdr-gap: 56px; }
+.mdr-sbs .mdr-actions {
+  top: 2px; right: auto; left: 50%;
+  transform: translateX(-50%);
+  gap: 2px;
+  opacity: 1;
+}
+.mdr-sbs .mdr-actions .mdr-revert { order: -1; }
+.mdr-sbs .mdr-actions button {
+  min-width: 22px;
+  padding: 1px 4px;
+  font-size: 14px;
+  font-weight: bold;
+}
+
 /* ---------- Empty document state and notices ---------- */
 .mdr-empty, .mdr-notice {
   color: var(--mdr-muted);

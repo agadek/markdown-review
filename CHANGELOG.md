@@ -11,6 +11,12 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 - **Settings on the diff toolbar:** a gear button in the rendered diff window opens Settings | Tools | Markdown Review
   directly, so the viewer options no longer require the IDE settings dialog to be opened by hand.
 
+### Changed
+
+- **Merge arrows in the side-by-side view:** the per-block revert and apply buttons are now the `>>` and `<<` arrows
+  in a gutter between the two sides, always visible, like in IntelliJ's text diff. Comparing local changes with an
+  older revision shows `>>` to take a block from that revision. The merged view keeps its labeled buttons.
+
 ## [1.4.2] - 2026-11-26
 
 ### Fixed

@@ -39,8 +39,8 @@ diff window, so it works wherever the IDE shows a diff of an `.md` or `.adoc` fi
   down", "Moved here from above"), with a link to the other end, instead of reading as a deletion and an addition.
   Reverting it moves it back.
 - **Text diff.** IntelliJ's built-in diff is always one click away in the diff window's viewer switcher.
-- **Per-block revert and apply.** Buttons on a changed block copy it to the other side, like the arrows in the text
-  diff. They appear only on a side that can be edited (a local file, not a VCS revision), and each click goes through
+- **Per-block revert and apply.** Buttons on a changed block copy it to the other side. In the side-by-side view they
+  are the `>>` and `<<` arrows in the gutter between the sides, like in the text diff. They appear only on a side that can be edited (a local file, not a VCS revision), and each click goes through
   the IDE document as one Undo step.
 - **Block source editing.** Double-click a block on a side that can be edited to change its raw Markdown or AsciiDoc
   in place; Ctrl/Cmd+Enter saves it as one Undo step, Esc cancels. The view waits with re-rendering while you type.

@@ -135,6 +135,7 @@ object HtmlPage {
             if (!enabled) return "null"
             return "{action: ${jsString(action.id)}, " +
                 "label: ${jsString(MarkdownReviewBundle.message("block.${action.id}.text"))}, " +
+                "arrow: ${jsString(MarkdownReviewBundle.message("block.${action.id}.arrow"))}, " +
                 "title: ${jsString(MarkdownReviewBundle.message("block.${action.id}.description"))}}"
         }
         return "mdr.actions([$blocks], [${button(BlockAction.APPLY, actions.apply)}, " +
@@ -479,6 +480,12 @@ object HtmlPage {
             },
             actions: function(blocks, buttons, pageStamp) {
               stamp = pageStamp;
+              // Side by side, the buttons are arrows in a gutter between the sides, like the IDE's own diff.
+              var sbs = document.querySelector('.mdr-sbs');
+              if (sbs && blocks.length) {
+                sbs.classList.add('mdr-gutter');
+                if (buttons.filter(Boolean).length > 1) sbs.classList.add('mdr-gutter-wide');
+              }
               for (var i = 0; i < blocks.length; i++) {
                 var el = block(blocks[i]);
                 if (!el) continue;
@@ -489,8 +496,9 @@ object HtmlPage {
                   if (!spec) continue;
                   var b = document.createElement('button');
                   b.className = 'mdr-' + spec.action;
-                  b.textContent = spec.label;
+                  b.textContent = sbs ? spec.arrow : spec.label;
                   b.title = spec.title;
+                  b.setAttribute('aria-label', b.title);
                   b.setAttribute('data-action', spec.action);
                   b.setAttribute('data-block-id', 'b' + blocks[i]);
                   box.appendChild(b);
@@ -502,7 +510,7 @@ object HtmlPage {
               var doc = document.documentElement.cloneNode(true);
               var drop = doc.querySelectorAll('script, .mdr-actions, .mdr-editor');
               for (var i = 0; i < drop.length; i++) drop[i].remove();
-              ['mdr-current', 'mdr-editing'].forEach(function(cls) {
+              ['mdr-current', 'mdr-editing', 'mdr-gutter', 'mdr-gutter-wide'].forEach(function(cls) {
                 var marked = doc.querySelectorAll('.' + cls);
                 for (var j = 0; j < marked.length; j++) marked[j].classList.remove(cls);
               });

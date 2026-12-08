@@ -245,6 +245,9 @@ class BlockActionsTest : BasePlatformTestCase() {
         open(content("# A\n\nold words\n"), content("# A\n\nnew words\n"))
         val js = HtmlPage.actionsJs(view.diff, view.actions)
         assertTrue(js, js.startsWith("mdr.actions([1], [{action: \"apply\""))
+        // Side by side the page labels the buttons with arrows: << applies, >> reverts.
+        assertTrue(js, js.contains("arrow: \"\\u00ab\""))
+        assertTrue(js, js.contains("arrow: \"\\u00bb\""))
         assertEquals("", HtmlPage.actionsJs(view.diff, BlockActions.NONE))
         assertEquals("\"a\\u0022\\u003c\\u002fscript\\u003e\"", HtmlPage.jsString("a\"</script>"))
     }

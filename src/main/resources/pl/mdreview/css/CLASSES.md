@@ -193,6 +193,9 @@ These are normal `mdr-block` elements with the usual status class and `data-bloc
 
 - In the merged view `.mdr-actions` is the last child of `.mdr-block`; in the side-by-side view it is the last child of `.mdr-row`.
 - Absolutely positioned in the top right corner; visible on hover, on `:focus-within` and for `.mdr-current`.
+- In the side-by-side view the IDE adds `mdr-gutter` to `.mdr-sbs` (and `mdr-gutter-wide` when both buttons show): the
+  gap between the sides widens and `.mdr-actions` sits in it, always visible, with arrow labels (`»` for `mdr-revert`,
+  `«` for `mdr-apply`).
 - `mdr-revert` reverts the block on the right side, `mdr-apply` (side-by-side view only) copies the right version to the left side (P2.5). The IDE's page script adds them, only for sides that can be edited; other buttons in `.mdr-actions` would look the same. The block source editor (`.mdr-editor`, FR-13) is styled by the IDE page, not by this stylesheet. Click handling (JBCefJSQuery) belongs to the generator; the CSS does not assume it.
 - In the merged view the IDE puts `.mdr-actions` as the last child of `.mdr-item` and styles it there.
 - `button:disabled` is greyed out (e.g. a read-only file).

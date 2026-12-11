@@ -6,6 +6,8 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-11
+
 ### Added
 
 - **Settings on the diff toolbar:** a gear button in the rendered diff window opens Settings | Tools | Markdown Review

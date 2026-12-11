@@ -101,7 +101,7 @@ object WordDiff {
         var k = 0
         while (k < segments.size) {
             val s = segments[k]
-            val prevChanged = out.lastOrNull()?.status?.let { it != DiffStatus.EQUAL } ?: false
+            val prevChanged = out.isNotEmpty() && out.last().status != DiffStatus.EQUAL
             val next = segments.getOrNull(k + 1)
             if (s.status == DiffStatus.EQUAL && s.text.isBlank() && prevChanged && next != null &&
                 next.status != DiffStatus.EQUAL && changesBothSides(out, segments, k)

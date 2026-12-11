@@ -2,6 +2,7 @@ package pl.mdreview.ide
 
 import com.intellij.openapi.diff.DiffColors
 import com.intellij.openapi.editor.colors.EditorColorsManager
+import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.ui.ColorUtil
 import com.intellij.ui.JBColor
@@ -77,8 +78,12 @@ object HtmlPage {
     private fun resource(path: String): ByteArray =
         HtmlPage::class.java.getResourceAsStream(path)?.use { it.readBytes() } ?: error("Missing resource $path")
 
+    /** A bundled script ready to inline in a `<script>`: no string in it can end that element early. */
+    private fun inlineScript(path: String): String =
+        resource(path).toString(Charsets.UTF_8).replace("</script", "<\\/script")
+
     /** `katex.min.js`, pinned in `src/main/resources/pl/mdreview/katex` (see THIRD_PARTY_NOTICES.md). */
-    private val katexJs: String by lazy { resource("$KATEX_DIR/katex.min.js").toString(Charsets.UTF_8).replace("</script", "<\\/script") }
+    private val katexJs: String by lazy { inlineScript("$KATEX_DIR/katex.min.js") }
 
     /**
      * `katex.min.css` with each font's `src` replaced by its bundled WOFF2 file as a data: URI. A page loaded with
@@ -104,12 +109,7 @@ object HtmlPage {
     }
 
     /** `mermaid.min.js`, pinned in `src/main/resources/pl/mdreview/mermaid` (see THIRD_PARTY_NOTICES.md). */
-    private val mermaidJs: String by lazy {
-        val js = HtmlPage::class.java.getResourceAsStream(MERMAID_JS)?.use { it.readBytes().toString(Charsets.UTF_8) }
-            ?: error("Missing resource $MERMAID_JS")
-        // The library is inlined in a <script>; make sure no string in it ends that element early.
-        js.replace("</script", "<\\/script")
-    }
+    private val mermaidJs: String by lazy { inlineScript(MERMAID_JS) }
 
     private fun isDark() = ColorUtil.isDark(EditorColorsManager.getInstance().globalScheme.defaultBackground)
 
@@ -159,7 +159,7 @@ object HtmlPage {
         val bg = scheme.defaultBackground
         val fg = scheme.defaultForeground
         val dark = isDark()
-        fun diffBg(key: com.intellij.openapi.editor.colors.TextAttributesKey, fallback: Color) =
+        fun diffBg(key: TextAttributesKey, fallback: Color) =
             scheme.getAttributes(key)?.backgroundColor ?: fallback
         val removed = diffBg(DiffColors.DIFF_DELETED, if (dark) Color(0x484A4A) else Color(0xD6D6D6))
         val added = diffBg(DiffColors.DIFF_INSERTED, if (dark) Color(0x294436) else Color(0xBEE6BE))
@@ -172,7 +172,7 @@ object HtmlPage {
         // already says "modified") and the word marks get a saturated color of their own.
         fun wordBg(c: Color) = if (dark) vivid(c) else ColorUtil.mix(c, fg, 0.15)
         // Colors the user set under Editor | Color Scheme | Markdown Review win over the derived ones.
-        fun custom(key: com.intellij.openapi.editor.colors.TextAttributesKey) = MarkdownReviewColors.background(scheme, key)
+        fun custom(key: TextAttributesKey) = MarkdownReviewColors.background(scheme, key)
         val removedBg = custom(MarkdownReviewColors.REMOVED_BLOCK) ?: derivedRemovedBg
         val addedBg = custom(MarkdownReviewColors.ADDED_BLOCK) ?: added
         val modifiedBg = custom(MarkdownReviewColors.MODIFIED_BLOCK) ?: if (dark) ColorUtil.mix(bg, modified, 0.4) else modified

@@ -3,6 +3,7 @@ package pl.mdreview.render
 import pl.mdreview.api.EditRegion
 import pl.mdreview.api.LineRange
 import pl.mdreview.engine.Block
+import pl.mdreview.engine.BlockKind
 import pl.mdreview.engine.DiffStatus
 import pl.mdreview.engine.MarkdownDiff
 
@@ -74,6 +75,6 @@ internal class EditRegions(
     }
 
     private companion object {
-        val CONTAINER_LINES = setOf(pl.mdreview.engine.BlockKind.CODE_LINE, pl.mdreview.engine.BlockKind.FRONT_MATTER, pl.mdreview.engine.BlockKind.CODE_FENCE)
+        val CONTAINER_LINES = setOf(BlockKind.CODE_LINE, BlockKind.FRONT_MATTER, BlockKind.CODE_FENCE)
     }
 }

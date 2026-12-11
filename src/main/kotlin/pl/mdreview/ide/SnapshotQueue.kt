@@ -15,12 +15,9 @@ internal class SnapshotQueue<T> {
     /** Adds [callback]; true when the caller must send the snapshot request now. */
     fun enqueue(callback: (T) -> Unit): Boolean = synchronized(this) {
         pending.addLast(callback)
-        if (inFlight) {
-            false
-        } else {
-            inFlight = true
-            true
-        }
+        val send = !inFlight
+        inFlight = true
+        send
     }
 
     /** The answer to the in-flight request: the callback to call and whether another request must be sent. */

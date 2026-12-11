@@ -223,14 +223,13 @@ object MarkdownBlockSource : BlockSource {
             }
         }
 
-        private fun simple(kind: BlockKind, node: Node, ctx: BlockContext, plain: String? = null): Block {
-            val raw = raw(node.sourceSpans)
+        private fun simple(kind: BlockKind, node: Node, ctx: BlockContext): Block {
             return Block(
                 kind = kind,
                 key = keyPrefix(kind, ctx) + collapse(keyText(node.sourceSpans, listOf(node))) + hardBreaks(listOf(node)) +
                     linkTargets(listOf(node)),
-                plainText = plain ?: plainText(node),
-                rawText = raw,
+                plainText = plainText(node),
+                rawText = raw(node.sourceSpans),
                 source = range(node.sourceSpans),
                 context = ctx,
                 content = BlockContent.Commonmark(listOf(node)),
@@ -238,18 +237,15 @@ object MarkdownBlockSource : BlockSource {
         }
 
         /** `---`, `***` and `___` draw the same line, so a thematic break is keyed by its kind alone. */
-        private fun thematicBreak(node: ThematicBreak, ctx: BlockContext): Block {
-            val block = simple(BlockKind.THEMATIC_BREAK, node, ctx)
-            return Block(
-                block.kind,
-                keyPrefix(BlockKind.THEMATIC_BREAK, ctx) + "---",
-                "",
-                block.rawText,
-                block.source,
-                ctx,
-                BlockContent.Commonmark(listOf(node)),
-            )
-        }
+        private fun thematicBreak(node: ThematicBreak, ctx: BlockContext): Block = Block(
+            kind = BlockKind.THEMATIC_BREAK,
+            key = keyPrefix(BlockKind.THEMATIC_BREAK, ctx) + "---",
+            plainText = "",
+            rawText = raw(node.sourceSpans),
+            source = range(node.sourceSpans),
+            context = ctx,
+            content = BlockContent.Commonmark(listOf(node)),
+        )
 
         /**
          * Headings compare by level and inline content, so ATX vs Setext syntax and extra spaces after
@@ -277,12 +273,11 @@ object MarkdownBlockSource : BlockSource {
         /** A footnote definition is one block; its paragraphs are rendered one after another, like a list item's. */
         private fun footnote(node: FootnoteDefinition, ctx: BlockContext): Block {
             val content = generateSequence(node.firstChild) { it.next }.toList()
-            val raw = raw(node.sourceSpans)
             return Block(
                 kind = BlockKind.FOOTNOTE,
                 key = keyPrefix(BlockKind.FOOTNOTE, ctx) + collapse(keyText(node.sourceSpans, content)) + hardBreaks(content),
                 plainText = content.joinToString(" ") { plainText(it) },
-                rawText = raw,
+                rawText = raw(node.sourceSpans),
                 source = range(node.sourceSpans),
                 context = ctx,
                 content = BlockContent.Commonmark(content),

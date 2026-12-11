@@ -115,10 +115,7 @@ open class ShowRenderedDiffAction : DumbAwareAction() {
          */
         fun renderedChanges(changes: List<Change>): List<Change> = changes.filter(::isRenderedChange)
 
-        fun isRenderedChange(change: Change): Boolean {
-            val format = formatOf(change) ?: return false
-            return ReviewFiles.isSupported(format)
-        }
+        fun isRenderedChange(change: Change): Boolean = ReviewFiles.isSupported(formatOf(change))
 
         /** The common format of the change's existing sides; `null` for a mixed `.md` / `.adoc` pair. */
         fun formatOf(change: Change): DocumentFormat? =

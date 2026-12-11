@@ -7,8 +7,8 @@ import org.asciidoctor.Asciidoctor
 import pl.mdreview.engine.BlockSource
 import pl.mdreview.engine.asciidoc.AsciiDocBlockSource
 import pl.mdreview.engine.asciidoc.AsciidoctorProvider
+import pl.mdreview.ide.AsciiDocIntegration
 import pl.mdreview.ide.AsciiDocSupport
-import pl.mdreview.render.CoreMarkdownDiffRenderer
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -69,8 +69,7 @@ class PluginAsciidoctorProvider : AsciidoctorProvider, AsciiDocSupport.Runtime, 
                 asciidoctor()
             } catch (t: Throwable) {
                 logger<PluginAsciidoctorProvider>().error("Could not start Asciidoctor", t)
-                AsciiDocSupport.uninstall()
-                CoreMarkdownDiffRenderer.uninstallAsciiDocSource()
+                AsciiDocIntegration.disable()
             } finally {
                 synchronized(lock) { preparing = false }
                 val pending = readyCallbacks.toList()
@@ -87,8 +86,7 @@ class PluginAsciidoctorProvider : AsciidoctorProvider, AsciiDocSupport.Runtime, 
     override fun dispose() {
         val current = instance
         instance = null
-        AsciiDocSupport.uninstall()
-        CoreMarkdownDiffRenderer.uninstallAsciiDocSource()
+        AsciiDocIntegration.disable()
         if (current != null) {
             // Stop the Ruby runtime; the class loader stays reachable on JDK 21 (known limitation, ADR 0003).
             runCatching { current.shutdown() }

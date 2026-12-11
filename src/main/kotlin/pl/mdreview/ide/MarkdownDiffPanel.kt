@@ -5,14 +5,14 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.util.Disposer
+import com.intellij.ui.components.JBLabel
 import com.intellij.ui.jcef.JBCefBrowser
 import com.intellij.ui.jcef.JBCefBrowserBase
 import com.intellij.ui.jcef.JBCefJSQuery
-import pl.mdreview.api.RenderedDiff
-import com.intellij.ui.components.JBLabel
 import com.intellij.util.ui.UIUtil
 import org.cef.callback.CefPdfPrintCallback
 import org.cef.misc.CefPdfPrintSettings
+import pl.mdreview.api.RenderedDiff
 import java.awt.Point
 import java.nio.file.Path
 import javax.swing.JComponent

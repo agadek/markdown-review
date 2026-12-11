@@ -5,38 +5,22 @@ import com.intellij.diff.DiffContextEx
 import com.intellij.diff.FrameDiffTool
 import com.intellij.diff.contents.DiffContent
 import com.intellij.diff.contents.DocumentContent
+import com.intellij.diff.requests.ContentDiffRequest
 import com.intellij.diff.util.DiffUserDataKeys
 import com.intellij.diff.util.DiffUtil
-import com.intellij.diff.requests.ContentDiffRequest
 import com.intellij.diff.util.LineCol
 import com.intellij.diff.util.Side
 import com.intellij.icons.AllIcons
-import com.intellij.ide.BrowserUtil
 import com.intellij.ide.DataManager
-import com.intellij.notification.NotificationAction
-import com.intellij.notification.NotificationGroupManager
-import com.intellij.notification.NotificationType
-import com.intellij.openapi.actionSystem.Separator
-import com.intellij.openapi.fileChooser.FileChooserFactory
-import com.intellij.openapi.fileChooser.FileSaverDescriptor
-import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionPlaces
-import com.intellij.openapi.actionSystem.DefaultActionGroup
-import com.intellij.openapi.fileEditor.FileDocumentManager
-import com.intellij.openapi.fileEditor.FileEditorManager
-import com.intellij.openapi.fileEditor.OpenFileDescriptor
-import com.intellij.openapi.fileEditor.TextEditor
-import com.intellij.openapi.options.ShowSettingsUtil
-import com.intellij.openapi.ui.popup.JBPopupFactory
-import com.intellij.openapi.vcs.ProjectLevelVcsManager
-import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.ui.awt.RelativePoint
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.IdeActions
-import com.intellij.openapi.Disposable
+import com.intellij.openapi.actionSystem.Separator
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.ReadAction
@@ -46,17 +30,28 @@ import com.intellij.openapi.editor.colors.EditorColorsListener
 import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.editor.event.DocumentEvent
 import com.intellij.openapi.editor.event.DocumentListener
+import com.intellij.openapi.fileChooser.FileChooserFactory
+import com.intellij.openapi.fileChooser.FileSaverDescriptor
+import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
+import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.keymap.KeymapUtil
+import com.intellij.openapi.options.ShowSettingsUtil
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.DumbAwareToggleAction
+import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.text.StringUtil
+import com.intellij.openapi.vcs.ProjectLevelVcsManager
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.ui.awt.RelativePoint
 import com.intellij.ui.components.JBLabel
+import com.intellij.ui.components.panels.VerticalLayout
 import com.intellij.ui.jcef.JBCefApp
 import com.intellij.util.Alarm
 import com.intellij.util.OpenSourceUtil
 import com.intellij.util.concurrency.AppExecutorUtil
-import com.intellij.ui.components.panels.VerticalLayout
 import com.intellij.util.ui.JBUI
 import pl.mdreview.api.BlockInfo
 import pl.mdreview.api.DocumentFormat
@@ -288,16 +283,16 @@ class RenderedDiffViewer(
     internal fun blockSource(side: String, idx: Int, stamp: String): String? {
         val shown = rendered ?: return null
         if (shown.stamp != stamp) return null
-        val target = if (side == "left") 0 else 1
+        val target = sideIndex(side)
         val block = shown.diff.blocks.getOrNull(idx) ?: return null
-        val range = (if (target == 0) block.left else block.right) ?: return null
+        val range = block.lines(target) ?: return null
         val text = shown.texts[target] ?: return null
         return text.split('\n').subList(range.start, range.end).joinToString("\n")
     }
 
     /** Replaces the lines of [block] on [side] with [edited], as one undoable command. */
     private fun saveSource(block: BlockInfo, side: Int, edited: String): Boolean {
-        val range = (if (side == 0) block.left else block.right) ?: return false
+        val range = block.lines(side) ?: return false
         val document = documents[side] ?: return false
         // Trailing line breaks would add blank lines after the block; an emptied editor removes the block's lines.
         val source = StringUtil.convertLineSeparators(edited).trimEnd('\n')
@@ -319,8 +314,7 @@ class RenderedDiffViewer(
      * fallback renders as before (NFR-11). Returns true when this render must wait.
      */
     internal fun awaitAsciiDoc(): Boolean {
-        val documentFormat = format ?: DocumentFormat.MARKDOWN
-        if (documentFormat != DocumentFormat.ASCIIDOC || !AsciiDocSupport.isAvailable() || AsciiDocSupport.isReady()) return false
+        if (format != DocumentFormat.ASCIIDOC || !AsciiDocSupport.isAvailable() || AsciiDocSupport.isReady()) return false
         changes = emptyList()
         currentChange = -1
         root.showContent(preparingAsciiDocNotice)
@@ -337,7 +331,7 @@ class RenderedDiffViewer(
 
     /** Shown while Asciidoctor starts; the page follows when the runtime reports ready. */
     private fun createPreparingAsciiDocNotice(): JComponent {
-        val panel = JPanel(VerticalLayout(JBUI.scale(8))).apply { border = JBUI.Borders.empty(16) }
+        val panel = noticePanel()
         panel.add(JBLabel(MarkdownReviewBundle.message("asciidoc.preparing")))
         return panel
     }
@@ -348,7 +342,7 @@ class RenderedDiffViewer(
         val message = JBLabel(
             MarkdownReviewBundle.message("large.file.message", limit.maxLines, limit.maxBytes / (1024 * 1024)),
         )
-        val panel = JPanel(VerticalLayout(JBUI.scale(8))).apply { border = JBUI.Borders.empty(16) }
+        val panel = noticePanel()
         panel.add(message)
         if (context is DiffContextEx) {
             panel.add(JButton(MarkdownReviewBundle.message("large.file.open.text")).apply {
@@ -360,6 +354,9 @@ class RenderedDiffViewer(
         }
         return panel
     }
+
+    /** The panel a notice shown in place of the page is laid out in. */
+    private fun noticePanel(): JPanel = JPanel(VerticalLayout(JBUI.scale(8))).apply { border = JBUI.Borders.empty(16) }
 
     /** The directory of a local file as a `file:` URI ending with `/`, for resolving relative images. */
     private fun baseUri(content: DiffContent): String? {
@@ -389,8 +386,8 @@ class RenderedDiffViewer(
         val shown = rendered ?: return
         if (shown.stamp != stamp) return
         val block = shown.diff.blocks.getOrNull(idx) ?: return
-        val target = if (side == "left") 0 else 1
-        val range = (if (target == 0) block.left else block.right) ?: return
+        val target = sideIndex(side)
+        val range = block.lines(target) ?: return
         val component = browserPanel.component
         JBPopupFactory.getInstance().createActionGroupPopup(
             null,
@@ -459,7 +456,7 @@ class RenderedDiffViewer(
     }
 
     private fun navigateToSource(side: String, line: Int) {
-        val content = contents[if (side == "left") 0 else 1] as? DocumentContent ?: return
+        val content = contents[sideIndex(side)] as? DocumentContent ?: return
         content.getNavigatable(LineCol(line, 0))?.let { OpenSourceUtil.navigate(true, it) }
     }
 
@@ -486,6 +483,12 @@ class RenderedDiffViewer(
             if (target in changes.indices) goToChange(target)
         }
     }
+
+    /** The index of [side] (`left` or `right`) in [contents] and [documents]. */
+    private fun sideIndex(side: String): Int = if (side == "left") 0 else 1
+
+    /** The block's source lines on side [side], 0 left and 1 right; `null` when it has none there. */
+    private fun BlockInfo.lines(side: Int): LineRange? = if (side == 0) left else right
 
     /** A diff on screen, the documents' stamps it was computed from and their texts, `\n`-separated, per side. */
     private data class Rendered(val diff: RenderedDiff, val stamp: String, val texts: List<String?>)
@@ -527,7 +530,7 @@ class RenderedDiffViewer(
         val name = HtmlExport.defaultFileName((contents.getOrNull(1) as? DocumentContent)?.highlightFile?.name, ext)
         val target = FileChooserFactory.getInstance().createSaveFileDialog(descriptor, context.project)
             .save(null as Path?, name)?.file?.toPath() ?: return
-        val finished = { ok: Boolean -> exported(target, ok) }
+        val finished = { ok: Boolean -> ExportRenderedDiffAction.notifyExported(context.project, target, ok) }
         if (pdf) {
             browserPanel.printToPdf(target, finished)
             return
@@ -542,20 +545,6 @@ class RenderedDiffViewer(
                 finished(ok)
             }
         }
-    }
-
-    private fun exported(target: Path, ok: Boolean) {
-        if (ok) LocalFileSystem.getInstance().refreshNioFiles(listOf(target))
-        val notification = NotificationGroupManager.getInstance().getNotificationGroup(ExportRenderedDiffAction.NOTIFICATION_GROUP).createNotification(
-            MarkdownReviewBundle.message(if (ok) "export.done" else "export.failed", target.toString()),
-            if (ok) NotificationType.INFORMATION else NotificationType.ERROR,
-        )
-        if (ok) {
-            notification.addAction(NotificationAction.createSimpleExpiring(MarkdownReviewBundle.message("export.open")) {
-                BrowserUtil.browse(target.toUri().toString())
-            })
-        }
-        notification.notify(context.project)
     }
 
     /** Export as HTML and as PDF, in the block menu and behind [exportGroup]. */

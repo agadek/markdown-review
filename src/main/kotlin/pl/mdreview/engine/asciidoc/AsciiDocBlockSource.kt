@@ -151,11 +151,8 @@ class AsciiDocBlockSource(private val provider: AsciidoctorProvider) : BlockSour
 
         private fun addScannerRow(row: AsciiDocLines.Row) {
             val content = when (row.kind) {
-                BlockKind.HEADING -> textContent(row.plainText)
-                BlockKind.ATTRIBUTE -> textContent(row.plainText)
-                BlockKind.BLOCK_TITLE -> textContent(row.plainText)
-                BlockKind.HTML_COMMENT -> textContent(row.plainText)
-                BlockKind.INCLUDE -> textContent(row.plainText)
+                BlockKind.HEADING, BlockKind.ATTRIBUTE, BlockKind.BLOCK_TITLE, BlockKind.HTML_COMMENT, BlockKind.INCLUDE ->
+                    textContent(row.plainText)
                 else -> BlockContent.Raw
             }
             drafts += Draft(
@@ -215,7 +212,7 @@ class AsciiDocBlockSource(private val provider: AsciidoctorProvider) : BlockSour
                 else -> {
                     // Unknown structural nodes: descend so no content disappears; a leaf without a known
                     // context has no representation in the block model.
-                    if (node.blocks.isNotEmpty()) node.blocks.forEach { visit(it, ctx, listDepth) }
+                    node.blocks.forEach { visit(it, ctx, listDepth) }
                 }
             }
         }
@@ -242,8 +239,7 @@ class AsciiDocBlockSource(private val provider: AsciidoctorProvider) : BlockSour
             val start = startOf(node)
             // SECURE mode turns include:: into a paragraph with the include link; the scanner owns that line.
             if (start in lines.includeLines) return
-            val html = (node.content as? String) ?: (node as AstBlock).lines.orEmpty().joinToString("\n")
-            val parts = inlineParts(html, (node as AstBlock).source)
+            val parts = inlineParts(blockHtml(node), (node as AstBlock).source)
             drafts += Draft(
                 kind = BlockKind.PARAGRAPH,
                 start = start,
@@ -268,15 +264,13 @@ class AsciiDocBlockSource(private val provider: AsciidoctorProvider) : BlockSour
         private fun admonition(node: StructuralNode, ctx: BlockContext) {
             val type = (node.style ?: "NOTE").uppercase()
             val start = startOf(node)
+            val inner = ctx.copy(containers = ctx.containers + Container("admonition", type))
             if (node.context == "admonition" && node.blocks.isNotEmpty()) {
                 addGroup(BlockGroupKind.CONTAINER, start)
-                val inner = ctx.copy(containers = ctx.containers + Container("admonition", type))
                 node.blocks.forEach { visit(it, inner) }
                 return
             }
-            val html = (node.content as? String) ?: (node as AstBlock).lines.orEmpty().joinToString("\n")
-            val parts = inlineParts(html, (node as AstBlock).source)
-            val inner = ctx.copy(containers = ctx.containers + Container("admonition", type))
+            val parts = inlineParts(blockHtml(node), (node as AstBlock).source)
             drafts += Draft(
                 kind = BlockKind.ALERT,
                 start = start,
@@ -287,6 +281,10 @@ class AsciiDocBlockSource(private val provider: AsciidoctorProvider) : BlockSour
                 extraKey = "alert=$type",
             )
         }
+
+        /** A paragraph's converted inline HTML, or its source lines when Asciidoctor gives no content. */
+        private fun blockHtml(node: StructuralNode): String =
+            (node.content as? String) ?: (node as AstBlock).lines.orEmpty().joinToString("\n")
 
         private fun container(node: StructuralNode, ctx: BlockContext, kind: String) {
             val start = startOf(node)
@@ -356,6 +354,7 @@ class AsciiDocBlockSource(private val provider: AsciidoctorProvider) : BlockSour
 
         private fun visitDescriptionList(list: DescriptionList, ctx: BlockContext) {
             val descriptionCtx = ctx.copy(containers = ctx.containers + Container("description"))
+            val entryCtx = descriptionCtx.copy(listDepth = 1, ordered = false, number = null)
             for (entry in list.items) {
                 val termLine = entry.terms.firstOrNull()?.let { startOf(it) } ?: lastStart
                 val segments = splitDescriptionEntry(lines.sourceLine(termLine))
@@ -367,7 +366,7 @@ class AsciiDocBlockSource(private val provider: AsciidoctorProvider) : BlockSour
                         start = start,
                         sourceText = segments.getOrNull(index) ?: segments.firstOrNull(),
                         plainText = HtmlFragment.visibleText(parts),
-                        context = descriptionCtx.copy(listDepth = 1, ordered = false, number = null),
+                        context = entryCtx,
                         content = BlockContent.Html(parts),
                         extraKey = "description=term",
                     )
@@ -380,7 +379,7 @@ class AsciiDocBlockSource(private val provider: AsciidoctorProvider) : BlockSour
                     start = start,
                     sourceText = segments.getOrNull(entry.terms.size) ?: segments.lastOrNull(),
                     plainText = HtmlFragment.visibleText(parts),
-                    context = descriptionCtx.copy(listDepth = 1, ordered = false, number = null),
+                    context = entryCtx,
                     content = BlockContent.Html(parts),
                     extraKey = "description=item",
                 )
@@ -486,6 +485,7 @@ class AsciiDocBlockSource(private val provider: AsciidoctorProvider) : BlockSour
             val fenceStart = styleLine(start, setOfNotNull(declared, style)) ?: start
             val end = (group?.endLine ?: lines.lines.size).coerceAtMost(lines.lines.size)
             val language = (node.attributes["language"] as? String)?.takeIf { it.isNotBlank() }
+            val lineLanguage = language ?: style
             val info = listOfNotNull(style.takeIf { it.isNotBlank() }, language).joinToString(",")
             val sourceLines = node.lines.orEmpty()
             val fence = Draft(
@@ -495,11 +495,11 @@ class AsciiDocBlockSource(private val provider: AsciidoctorProvider) : BlockSour
                 sourceText = lines.sourceLine(fenceStart).trimEnd(),
                 plainText = info,
                 context = ctx,
-                language = language ?: style,
+                language = lineLanguage,
                 extraKey = "style=$style;language=${language ?: ""}",
             )
             val content = sourceLines.mapIndexed { i, line ->
-                codeLine(start + 1 + i, line, ctx, language ?: style)
+                codeLine(start + 1 + i, line, ctx, lineLanguage)
             }
             drafts += Draft(
                 kind = BlockKind.MERMAID,
@@ -508,7 +508,7 @@ class AsciiDocBlockSource(private val provider: AsciidoctorProvider) : BlockSour
                 sourceText = lines.normalizedSource(fenceStart, end),
                 plainText = sourceLines.joinToString("\n"),
                 context = ctx,
-                language = language ?: style,
+                language = lineLanguage,
                 extraKey = "style=$style;language=${language ?: ""}",
                 lines = listOf(fence) + content,
             )
@@ -667,9 +667,7 @@ class AsciiDocBlockSource(private val provider: AsciidoctorProvider) : BlockSour
          */
         private fun isSourceAttribute(line: String): Boolean {
             val trimmed = line.trim()
-            if (!trimmed.startsWith("[") || !trimmed.endsWith("]")) return false
-            if (trimmed.startsWith("[[")) return false
-            return true
+            return trimmed.startsWith("[") && trimmed.endsWith("]") && !trimmed.startsWith("[[")
         }
 
         // ---- footnotes --------------------------------------------------------------------------------------

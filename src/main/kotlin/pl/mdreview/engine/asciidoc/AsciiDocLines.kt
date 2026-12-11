@@ -123,11 +123,6 @@ internal class AsciiDocLines(private val text: String) {
 
     fun closingDelimiter(line: Int): Delimiter? = delimitersByClose[line]
 
-    /** The line of the enclosing close delimiter for [line], or null when none encloses it. */
-    fun enclosingClose(line: Int): Int? = openDelimiters.lastOrNull { it.startLine < line }?.let { delimiter ->
-        delimitersByStart[delimiter.startLine]?.closeLine
-    }
-
     fun source(startLine: Int, endLine: Int): String {
         if (endLine <= startLine) return ""
         val from = startLine.coerceIn(0, lines.size)
@@ -380,14 +375,6 @@ internal class AsciiDocLines(private val text: String) {
 
     private fun closeDelimiter(open: Delimiter, line: Int) {
         delimiterLines += line
-        delimitersByClose[line] = Delimiter(
-            family = open.family,
-            length = open.length,
-            kind = open.kind,
-            startLine = open.startLine,
-            closeLine = line,
-            container = open.container,
-        )
         val closed = Delimiter(
             family = open.family,
             length = open.length,
@@ -396,17 +383,19 @@ internal class AsciiDocLines(private val text: String) {
             closeLine = line,
             container = open.container,
         )
+        delimitersByClose[line] = closed
         delimitersByStart[open.startLine] = closed
         openDelimiters.remove(open)
     }
 
     private fun emitBlockComment(start: Int, close: Int) {
         val inner = if (close > start) lines.subList(start + 1, close) else emptyList()
+        val end = (close + 1).coerceAtMost(lines.size)
         rows += Row(
             kind = BlockKind.HTML_COMMENT,
             startLine = start,
-            endLine = (close + 1).coerceAtMost(lines.size),
-            rawText = source(start, (close + 1).coerceAtMost(lines.size)),
+            endLine = end,
+            rawText = source(start, end),
             plainText = inner.joinToString("\n") { it.trimEnd() }.trimEnd(),
         )
     }
@@ -475,9 +464,8 @@ internal class AsciiDocLines(private val text: String) {
 
     private fun isPrefix(line: String): Boolean {
         val trimmed = line.trim()
-        if (trimmed == "+") return true
-        if (trimmed.startsWith("[[") && trimmed.endsWith("]]")) return true
-        return trimmed.startsWith("[") && trimmed.endsWith("]")
+        // A `+` continuation, or an attribute list or anchor (`[source]`, `[[id]]`).
+        return trimmed == "+" || (trimmed.startsWith("[") && trimmed.endsWith("]"))
     }
 
     private fun isBlockTitle(line: String): Boolean =
@@ -487,10 +475,7 @@ internal class AsciiDocLines(private val text: String) {
 
     private fun isDirective(line: String): Boolean = DIRECTIVE.containsMatchIn(line)
 
-    private fun includeTarget(line: String): String? {
-        val match = INCLUDE.matchEntire(line) ?: return null
-        return match.groupValues[1].trim()
-    }
+    private fun includeTarget(line: String): String? = INCLUDE.matchEntire(line)?.groupValues?.get(1)?.trim()
 
     private fun blockStyle(line: String): String? {
         val content = line.trim().removeSurrounding("[", "]").ifBlank { return null }

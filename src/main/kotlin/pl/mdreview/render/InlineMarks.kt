@@ -9,11 +9,11 @@ import org.commonmark.node.Node
 import org.commonmark.node.Text
 import org.commonmark.renderer.NodeRenderer
 import org.commonmark.renderer.html.HtmlNodeRendererContext
-import pl.mdreview.engine.MarkdownBlockSource
 import pl.mdreview.engine.DiffStatus
 import pl.mdreview.engine.InlineMath
-import pl.mdreview.engine.MathBlock
 import pl.mdreview.engine.InlineSegment
+import pl.mdreview.engine.MarkdownBlockSource
+import pl.mdreview.engine.MathBlock
 
 /**
  * Word-level marks for one side of a modified block, expressed as offsets into the block's plain
@@ -107,8 +107,7 @@ class MarkedTextWriter(
             flushInsertions(sb, a)
             val chunk = escape(literal.substring(a - offset, b - offset))
             val tag = marks.marks.firstOrNull { it.start <= a && it.end >= b }?.tag
-            if (tag != null) sb.append(open(tag)).append(chunk).append("</").append(tag).append('>')
-            else sb.append(chunk)
+            sb.appendMarked(tag, chunk)
         }
         return sb.toString()
     }
@@ -121,7 +120,7 @@ class MarkedTextWriter(
         val sb = StringBuilder()
         flushInsertions(sb, offset)
         val tag = marks.marks.firstOrNull { it.start < offset + length && it.end > offset }?.tag
-        if (tag != null) sb.append(open(tag)).append(html).append("</").append(tag).append('>') else sb.append(html)
+        sb.appendMarked(tag, html)
         return sb.toString()
     }
 
@@ -157,6 +156,11 @@ class MarkedTextWriter(
 
     private fun open(tag: String) = "<$tag class=\"mdr-$tag\">"
 
+    /** [html] wrapped in the mark element for [tag], or as it is when no mark covers it. */
+    private fun StringBuilder.appendMarked(tag: String?, html: String) {
+        if (tag == null) append(html) else append(open(tag)).append(html).append("</").append(tag).append('>')
+    }
+
     private fun breakMarker(tag: String) = "<$tag class=\"mdr-$tag mdr-ws mdr-ws-break\"></$tag>"
 
     private fun flushInsertions(sb: StringBuilder, upTo: Int) {
@@ -164,7 +168,7 @@ class MarkedTextWriter(
             val ins = pending.removeFirst()
             // A removed hard line break shows as a marker, not as invisible whitespace.
             if (ins.text.isBlank() && '\n' in ins.text) sb.append(breakMarker(ins.tag))
-            else sb.append(open(ins.tag)).append(insertionHtml(ins)).append("</").append(ins.tag).append('>')
+            else sb.appendMarked(ins.tag, insertionHtml(ins))
         }
     }
 }

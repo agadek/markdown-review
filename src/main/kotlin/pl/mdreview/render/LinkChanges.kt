@@ -44,9 +44,8 @@ internal object LinkChanges {
 
     private val MODEL_TARGET_KINDS = setOf(BlockKind.IMAGE, BlockKind.INCLUDE)
 
-    private class Target(val node: Node, val label: String, val url: String)
-
-    private class HtmlTarget(val occurrence: Int, val label: String, val url: String)
+    /** A link or image: [key] is its commonmark node or its occurrence index among the HTML parts. */
+    private class Target<K>(val key: K, val label: String, val url: String)
 
     /**
      * Pairs the links of [left] and [right] by their text (image: alt text) and occurrence: the second
@@ -71,56 +70,56 @@ internal object LinkChanges {
     private fun betweenCommonmark(leftNodes: List<Node>, rightNodes: List<Node>): Result {
         val leftTargets = targets(leftNodes)
         if (leftTargets.isEmpty()) return Result.NONE
-        val rightByLabel = targets(rightNodes).groupBy { it.label }
-        val leftByLabel = leftTargets.groupBy { it.label }
         val leftChanged = java.util.IdentityHashMap<Node, String>()
         val rightChanged = java.util.IdentityHashMap<Node, String>()
-        for ((label, lefts) in leftByLabel) {
-            val rights = rightByLabel[label] ?: continue
-            for (k in 0 until minOf(lefts.size, rights.size)) {
-                val l = lefts[k]
-                val r = rights[k]
-                if (l.url != r.url) {
-                    leftChanged[l.node] = r.url
-                    rightChanged[r.node] = l.url
-                }
-            }
-        }
+        collectChanged(leftTargets, targets(rightNodes), leftChanged, rightChanged)
         return if (leftChanged.isEmpty()) Result.NONE else Result(leftChanged, rightChanged)
     }
 
     private fun betweenHtml(leftParts: List<HtmlFragment.Part>, rightParts: List<HtmlFragment.Part>): Result {
         val leftTargets = htmlTargets(leftParts)
         if (leftTargets.isEmpty()) return Result.NONE
-        val rightByLabel = htmlTargets(rightParts).groupBy { it.label }
-        val leftByLabel = leftTargets.groupBy { it.label }
         val leftChanged = mutableMapOf<Int, String>()
         val rightChanged = mutableMapOf<Int, String>()
-        for ((label, lefts) in leftByLabel) {
+        collectChanged(leftTargets, htmlTargets(rightParts), leftChanged, rightChanged)
+        return if (leftChanged.isEmpty()) Result.NONE else Result(emptyMap(), emptyMap(), leftChanged, rightChanged)
+    }
+
+    /**
+     * Pairs [leftTargets] and [rightTargets] by label and occurrence; for every pair whose URLs differ, maps each
+     * side's key to the other side's URL.
+     */
+    private fun <K> collectChanged(
+        leftTargets: List<Target<K>>,
+        rightTargets: List<Target<K>>,
+        leftChanged: MutableMap<K, String>,
+        rightChanged: MutableMap<K, String>,
+    ) {
+        val rightByLabel = rightTargets.groupBy { it.label }
+        for ((label, lefts) in leftTargets.groupBy { it.label }) {
             val rights = rightByLabel[label] ?: continue
             for (k in 0 until minOf(lefts.size, rights.size)) {
                 val l = lefts[k]
                 val r = rights[k]
                 if (l.url != r.url) {
-                    leftChanged[l.occurrence] = r.url
-                    rightChanged[r.occurrence] = l.url
+                    leftChanged[l.key] = r.url
+                    rightChanged[r.key] = l.url
                 }
             }
         }
-        return if (leftChanged.isEmpty()) Result.NONE else Result(emptyMap(), emptyMap(), leftChanged, rightChanged)
     }
 
-    private fun targets(nodes: List<Node>): List<Target> {
-        val out = mutableListOf<Target>()
+    private fun targets(nodes: List<Node>): List<Target<Node>> {
+        val out = mutableListOf<Target<Node>>()
         val visitor = object : AbstractVisitor() {
             override fun visit(link: Link) {
-                out += Target(link, "a:" + MarkdownBlockSource.plainText(link), link.destination)
+                out += Target<Node>(link, "a:" + MarkdownBlockSource.plainText(link), link.destination)
                 visitChildren(link)
             }
 
             override fun visit(image: Image) {
                 val alt = generateSequence(image.firstChild) { it.next }.joinToString("") { MarkdownBlockSource.plainText(it) }
-                out += Target(image, "img:$alt", image.destination)
+                out += Target<Node>(image, "img:$alt", image.destination)
             }
         }
         nodes.forEach { it.accept(visitor) }
@@ -128,8 +127,8 @@ internal object LinkChanges {
     }
 
     /** `<a href>` and `<img src>` elements in document order, with their text (alt text for images). */
-    private fun htmlTargets(parts: List<HtmlFragment.Part>): List<HtmlTarget> {
-        val out = mutableListOf<HtmlTarget>()
+    private fun htmlTargets(parts: List<HtmlFragment.Part>): List<Target<Int>> {
+        val out = mutableListOf<Target<Int>>()
         var occurrence = 0
         for (i in parts.indices) {
             val part = parts[i] as? HtmlFragment.Markup ?: continue
@@ -138,10 +137,10 @@ internal object LinkChanges {
             if (part.tag == "img") {
                 val src = HtmlFragment.attribute(part, "src") ?: continue
                 val alt = HtmlFragment.attribute(part, "alt").orEmpty()
-                out += HtmlTarget(index, "img:$alt", src)
+                out += Target(index, "img:$alt", src)
             } else {
                 val href = HtmlFragment.attribute(part, "href") ?: continue
-                out += HtmlTarget(index, "a:" + elementText(parts, i + 1), href)
+                out += Target(index, "a:" + elementText(parts, i + 1), href)
             }
         }
         return out

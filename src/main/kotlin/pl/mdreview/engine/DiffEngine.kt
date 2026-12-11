@@ -127,10 +127,10 @@ class DiffEngine(
         val removedKinds = removed.groupingBy(::kindOf).eachCount()
         val addedKinds = added.groupingBy(::kindOf).eachCount()
         val score = Array(n) { r ->
+            val removedLone = removedKinds[kindOf(removed[r])] == 1
             DoubleArray(m) { a ->
-                val lone = removedKinds[kindOf(removed[r])] == 1 || addedKinds[kindOf(added[a])] == 1
-                val bothLone = removedKinds[kindOf(removed[r])] == 1 && addedKinds[kindOf(added[a])] == 1
-                pairScore(removed[r], added[a], lone, bothLone)
+                val addedLone = addedKinds[kindOf(added[a])] == 1
+                pairScore(removed[r], added[a], lone = removedLone || addedLone, bothLone = removedLone && addedLone)
             }
         }
         val best = Array(n + 1) { DoubleArray(m + 1) }
@@ -185,16 +185,12 @@ class DiffEngine(
             BlockKind.TABLE_ROW -> {
                 // Rows are identified by their first cell (usually the row's name); header rows by position.
                 val header = l.key.startsWith("th:")
-                return when {
-                    header -> s + 1.0
-                    firstCell(l) == firstCell(r) -> s + 1.0
-                    else -> 0.0
-                }
+                return if (header || firstCell(l) == firstCell(r)) s + 1.0 else 0.0
             }
             // Only the type changed: the same alert.
             BlockKind.ALERT -> return MIN_SCORE
             // Footnotes are identified by their label.
-            BlockKind.FOOTNOTE -> return if (footnoteLabel(l) == footnoteLabel(r)) s + 1.0 else 0.0
+            BlockKind.FOOTNOTE -> return if (l.label == r.label) s + 1.0 else 0.0
             // A diagram is compared as a whole: the only diagram of the same type on each side is the same diagram.
             BlockKind.MERMAID -> if (bothLone && diagramType(l) == diagramType(r)) return maxOf(s, MIN_SCORE)
             // The only formula on each side was most likely edited, however much of it changed.
@@ -218,8 +214,6 @@ class DiffEngine(
     private fun diagramType(block: Block): String =
         block.plainText.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.startsWith("%%") }
             ?.substringBefore(' ').orEmpty()
-
-    private fun footnoteLabel(block: Block): String? = block.label
 
     private fun compatible(l: Block, r: Block): Boolean {
         if (l.kind != r.kind) return false

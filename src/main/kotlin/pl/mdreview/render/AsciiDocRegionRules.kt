@@ -50,8 +50,8 @@ internal object AsciiDocRegionRules : RegionRules {
         val block = blocks[k]
         val leftBlock = block.left ?: return null
         val rightBlock = block.right ?: return null
-        val leftStart = equalPrefixStart(leftBlock, k, blocks, left)
-        val rightStart = equalPrefixStart(rightBlock, k, blocks, right)
+        val leftStart = prefixStart(leftBlock, k, blocks, left)
+        val rightStart = prefixStart(rightBlock, k, blocks, right)
         if (leftStart == leftBlock.source.startLine && rightStart == rightBlock.source.startLine) return null
         return EditRegion(
             LineRange(leftStart, leftBlock.source.endLine),
@@ -59,7 +59,8 @@ internal object AsciiDocRegionRules : RegionRules {
         )
     }
 
-    private fun equalPrefixStart(block: Block, k: Int, blocks: List<DiffBlock>, side: EditRegions.Side): Int {
+    /** The first of [block]'s prefix lines that no other changed block owns, or its own first line. */
+    private fun prefixStart(block: Block, k: Int, blocks: List<DiffBlock>, side: EditRegions.Side): Int {
         val changed = changedLines(k, blocks, side)
         return block.prefixLines.filter { it !in changed }.minOrNull() ?: block.source.startLine
     }
@@ -95,7 +96,7 @@ internal object AsciiDocRegionRules : RegionRules {
         if (own.kind == BlockKind.CODE_FENCE) return null
         if (own.kind == BlockKind.BLOCK_TITLE) return titleRegion(k, blocks, side, other, own)
         if (own.kind == BlockKind.TABLE_ROW) {
-            headerOptionRegion(blocks, side, own, removed)?.let { return it }
+            headerOptionRegion(blocks, side, own)?.let { return it }
         }
         if (own.kind == BlockKind.CODE_LINE) {
             val code = own.editGroups.lastOrNull { it.kind == BlockGroupKind.CODE }
@@ -118,7 +119,6 @@ internal object AsciiDocRegionRules : RegionRules {
         blocks: List<DiffBlock>,
         side: EditRegions.Side,
         own: Block,
-        removed: Boolean,
     ): EditRegion? {
         val table = own.editGroups.lastOrNull { it.kind == BlockGroupKind.TABLE } ?: return null
         if (!firstTableRow(own, table, blocks, side)) return null
@@ -126,7 +126,7 @@ internal object AsciiDocRegionRules : RegionRules {
             blocks.any { it.status == DiffStatus.ADDED && it.right?.key?.startsWith("th:") == true }
         if (!header) return null
         val range = LineRange(table.startLine, own.source.endLine)
-        return if (removed) EditRegion(range, range) else EditRegion(range, range)
+        return EditRegion(range, range)
     }
 
     private fun firstTableRow(own: Block, table: BlockGroup, blocks: List<DiffBlock>, side: EditRegions.Side): Boolean {
@@ -276,8 +276,7 @@ internal object AsciiDocRegionRules : RegionRules {
         otherBlock: Block? = null,
         otherSide: EditRegions.Side? = null,
     ): Int {
-        val changed = changedLines(k, blocks, side)
-        var start = block.prefixLines.filter { it !in changed }.minOrNull() ?: block.source.startLine
+        var start = prefixStart(block, k, blocks, side)
         if (block.kind == BlockKind.TABLE_ROW && block.key.startsWith("th:")) {
             val table = block.editGroups.lastOrNull { it.kind == BlockGroupKind.TABLE }
             if (table != null) start = minOf(start, table.startLine)
@@ -288,7 +287,7 @@ internal object AsciiDocRegionRules : RegionRules {
             val otherGroups = otherBlock.editGroups
             for ((index, group) in block.editGroups.withIndex()) {
                 if (group.kind != BlockGroupKind.CONTAINER || group.prefixLines.isEmpty()) continue
-                if (!firstMember(k, group, blocks, side)) continue
+                if (!firstMember(k, group, side)) continue
                 val other = otherGroups.getOrNull(index) ?: continue
                 if (other.kind != group.kind) continue
                 if (group.prefixLines.map(side::line) != other.prefixLines.map(otherSide::line)) {
@@ -299,7 +298,7 @@ internal object AsciiDocRegionRules : RegionRules {
         return start
     }
 
-    private fun firstMember(k: Int, group: BlockGroup, blocks: List<DiffBlock>, side: EditRegions.Side): Boolean =
+    private fun firstMember(k: Int, group: BlockGroup, side: EditRegions.Side): Boolean =
         (k - 1 downTo 0).none { i -> side.block(i)?.editGroups?.contains(group) == true }
 
     private fun changedLines(k: Int, blocks: List<DiffBlock>, side: EditRegions.Side): Set<Int> {

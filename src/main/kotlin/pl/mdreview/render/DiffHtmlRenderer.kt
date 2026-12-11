@@ -323,7 +323,7 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
     private fun quote(html: String, ctx: BlockContext): String {
         val depth = ctx.quoteDepth
         if (depth == 0) return html
-        val outer = if (ctx.alert != null && ctx.quoteDepth > 0 && ctx.containers.none { it.kind == ADMONITION }) {
+        val outer = if (ctx.alert != null && ctx.containers.none { it.kind == ADMONITION }) {
             val type = ctx.alert.lowercase()
             "<blockquote class=\"mdr-alert mdr-alert-${escape(type)}\">"
         } else "<blockquote>"
@@ -712,8 +712,15 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
         return "<figure class=\"$cls mdr-image${noteClass(note)}\"${noteAttributes(note)}>$inline$caption</figure>"
     }
 
+    /** Base URI of [side]'s file, against which relative image and include targets resolve. */
+    private fun baseUri(side: String): String? = if (side == "left") options.leftBaseUri else options.rightBaseUri
+
+    /** Tooltip for a changed link or image on [side], naming the other side's URL. */
+    private fun linkTooltip(side: String): (String) -> String =
+        if (side == "left") options.labels.newUrl else options.labels.previousUrl
+
     private fun resolveImageSources(parts: List<HtmlFragment.Part>, side: String): List<HtmlFragment.Part> {
-        val base = (if (side == "left") options.leftBaseUri else options.rightBaseUri) ?: return parts
+        val base = baseUri(side) ?: return parts
         return parts.map { part ->
             if (part !is HtmlFragment.Markup || part.closing || part.tag != "img") return@map part
             val src = HtmlFragment.attribute(part, "src") ?: return@map part
@@ -735,11 +742,10 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
         val text = block.rawText.ifBlank { "include::$target[]" }
         val start = text.indexOf(target).takeIf { it >= 0 } ?: 0
         val end = start + target.length
-        val base = if (side == "left") options.leftBaseUri else options.rightBaseUri
-        val href = base?.let { LinkAttributeProvider.resolve(it, target) } ?: target
+        val href = baseUri(side)?.let { LinkAttributeProvider.resolve(it, target) } ?: target
         val safe = HtmlFragment.safeUrl(target) && HtmlFragment.safeUrl(href)
         val other = htmlLinks[0]
-        val tooltip = if (side == "left") options.labels.newUrl else options.labels.previousUrl
+        val tooltip = linkTooltip(side)
         val changed = if (other == null || !safe) "" else " class=\"mdr-link-changed\" title=\"" + escape(tooltip(other)) + "\""
         val writer = MarkedTextWriter(marks, ::escape)
         val targetHtml = writer.write(start, target)
@@ -866,8 +872,7 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
                 "<div class=\"$cls mdr-fence${noteClass(note)}\"${noteAttributes(note)}>" + escape(label) + "</div>"
             }
             BlockKind.CODE_LINE, BlockKind.FRONT_MATTER -> {
-                val writer = MarkedTextWriter(marks, ::escape)
-                val text = writer.write(0, block.plainText) + writer.rest()
+                val text = markedText(block.plainText, marks)
                 val fm = if (block.kind == BlockKind.FRONT_MATTER) " mdr-fm-line" else ""
                 "<div class=\"$cls mdr-codeline$fm\"><pre><code><span class=\"mdr-line mdr-${status.name.lowercase()}\">" +
                     text.ifEmpty { "​" } + "</span></code></pre></div>"
@@ -897,8 +902,7 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
     ): String = when (block.kind) {
         BlockKind.LIST_ITEM -> listItem(block, cls, marks, side, note, links)
         BlockKind.ALERT -> {
-            val writer = MarkedTextWriter(marks, ::escape)
-            val title = writer.write(0, block.plainText) + writer.rest()
+            val title = markedText(block.plainText, marks)
             "<p class=\"$cls mdr-alert-title${noteClass(note)}\"${noteAttributes(note)}>$title</p>"
         }
         BlockKind.FOOTNOTE -> {
@@ -917,10 +921,15 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
     }
 
     private fun commentBlock(block: Block, cls: String, marks: InlineMarks): String {
-        val writer = MarkedTextWriter(marks, ::escape)
-        val text = writer.write(0, block.plainText) + writer.rest()
+        val text = markedText(block.plainText, marks)
         return "<div class=\"$cls mdr-comment\" title=\"" + escape(options.labels.comment) + "\">" +
             "<span class=\"mdr-comment-text\">$text</span></div>"
+    }
+
+    /** [text] escaped, with word marks applied. */
+    private fun markedText(text: String, marks: InlineMarks): String {
+        val writer = MarkedTextWriter(marks, ::escape)
+        return writer.write(0, text) + writer.rest()
     }
 
     /** Sanitized HTML with word marks on its visible text and marks on changed link and image targets. */
@@ -933,7 +942,7 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
         cellGap: Int = 0,
     ): String {
         val writer = MarkedTextWriter(marks, ::escape)
-        val tooltip = if (side == "left") options.labels.newUrl else options.labels.previousUrl
+        val tooltip = linkTooltip(side)
         var offset = 0
         var occurrence = 0
         val html = buildString {
@@ -1022,9 +1031,9 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
      */
     private fun renderNodes(nodes: List<Node>, marks: InlineMarks, side: String, links: Map<Node, String>): String {
         val writer = MarkedTextWriter(marks, ::escape) { InlineMathRenderer.fromText(it, ::escape) }
-        val tooltip = if (side == "left") options.labels.newUrl else options.labels.previousUrl
+        val tooltip = linkTooltip(side)
         val linkNotes = links.mapValuesTo(java.util.IdentityHashMap()) { tooltip(it.value) }
-        val baseUri = if (side == "left") options.leftBaseUri else options.rightBaseUri
+        val imageBase = baseUri(side)
         val sb = StringBuilder()
         var base = 0
         for (node in nodes) {
@@ -1037,7 +1046,7 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
                 .nodeRendererFactory { ctx -> HardBreakRenderer(ctx, writer, offsets) }
                 .nodeRendererFactory { ctx -> InlineMathRenderer(ctx, writer, offsets, ::escape) }
                 .nodeRendererFactory { ctx -> SanitizedHtmlRenderer(ctx, options.allowRemoteImages) }
-                .attributeProviderFactory { LinkAttributeProvider(baseUri, linkNotes) }
+                .attributeProviderFactory { LinkAttributeProvider(imageBase, linkNotes) }
                 .sanitizeUrls(true)
                 .build()
             sb.append(renderer.render(node))

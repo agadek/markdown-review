@@ -59,7 +59,7 @@ object HtmlFragment {
             for (a in attribute.findAll(m.groups[3]?.value.orEmpty())) {
                 val attr = a.groupValues[1].lowercase()
                 if (attr !in allowedAttributes) continue
-                val value = a.groups[2]?.value ?: a.groups[3]?.value ?: a.groups[4]?.value
+                val value = attributeValue(a)
                 if (attr == "open") hasOpen = true
                 if (value == null) {
                     sb.append(' ').append(attr)
@@ -76,7 +76,7 @@ object HtmlFragment {
                     "class" -> value.split(whitespace).filter { it in safeClasses }.joinToString(" ").ifEmpty { null }
                     else -> value
                 } ?: continue
-                sb.append(' ').append(attr).append("=\"").append(safe.replace("\"", "&quot;").replace("<", "&lt;")).append('"')
+                sb.append(' ').append(attr).append("=\"").append(encodeAttribute(safe)).append('"')
             }
             if (name == "details" && openDetails && !hasOpen) sb.append(" open")
             sb.append('>')
@@ -93,8 +93,7 @@ object HtmlFragment {
     fun attribute(markup: Markup, name: String): String? {
         for (match in attribute.findAll(markup.html)) {
             if (!match.groupValues[1].equals(name, ignoreCase = true)) continue
-            val raw = match.groups[2]?.value ?: match.groups[3]?.value ?: match.groups[4]?.value
-            return raw?.let(::decode).orEmpty()
+            return attributeValue(match)?.let(::decode).orEmpty()
         }
         return null
     }
@@ -102,7 +101,7 @@ object HtmlFragment {
     /** [markup] with attribute [name] set to [value], replacing an existing value or adding the attribute. */
     fun withAttribute(markup: Markup, name: String, value: String): Markup {
         if (markup.closing) return markup
-        val encoded = value.replace("\"", "&quot;").replace("<", "&lt;")
+        val encoded = encodeAttribute(value)
         val existing = attribute.findAll(markup.html).firstOrNull { it.groupValues[1].equals(name, ignoreCase = true) }
         val html = if (existing != null) {
             markup.html.substring(0, existing.range.first) + name + "=\"" + encoded + "\"" +
@@ -122,7 +121,7 @@ object HtmlFragment {
         if (part !is Markup || part.closing) return@map part
         val match = attribute.findAll(part.html).firstOrNull {
             it.groupValues[1].equals("src", ignoreCase = true) &&
-                (it.groups[2]?.value ?: it.groups[3]?.value ?: it.groups[4]?.value)?.let(::isRemote) == true
+                attributeValue(it)?.let(::isRemote) == true
         } ?: return@map part
         val value = match.groups[2]?.range ?: match.groups[3]?.range ?: match.groups[4]?.range ?: return@map part
         val html = part.html.substring(0, value.first) + part.html.substring(value.last + 1)
@@ -149,6 +148,12 @@ object HtmlFragment {
         val text = comment.replace(html, "")
         return detailsOpen.findAll(text).count() - detailsClose.findAll(text).count()
     }
+
+    /** The value of an [attribute] match, from whichever quoting style it used; `null` for a bare attribute. */
+    private fun attributeValue(match: MatchResult): String? =
+        match.groups[2]?.value ?: match.groups[3]?.value ?: match.groups[4]?.value
+
+    private fun encodeAttribute(value: String): String = value.replace("\"", "&quot;").replace("<", "&lt;")
 
     private fun decode(text: String): String =
         if ('&' !in text) text else entity.replace(text) { Html5Entities.entityToString(it.value) }

@@ -38,7 +38,7 @@ internal object AsciiDocMath {
         footnoteLabels: Map<Int, String> = emptyMap(),
     ): List<HtmlFragment.Part> {
         val parsed = HtmlFragment.parse(html, allowRemoteImages = true)
-        val parts = if (footnoteLabels.isEmpty()) parsed.toMutableList() else withFootnoteLabels(parsed, footnoteLabels).toMutableList()
+        val parts = withFootnoteLabels(parsed, footnoteLabels).toMutableList()
         val macros = macros(source.orEmpty(), stem)
         if (macros.isEmpty()) return parts
         var cursor = 0
@@ -47,32 +47,18 @@ internal object AsciiDocMath {
             val open = if (latex) "\\(" else "\\$"
             val close = if (latex) "\\)" else "\\$"
             val found = find(parts, open, close, cursor) ?: continue
-            val replacement = when {
-                latex -> listOf(
-                    HtmlFragment.Markup("<span class=\"mdr-math mdr-math-inline\">", "span", false),
-                    HtmlFragment.TextRun(macro.source),
-                    HtmlFragment.Markup("</span>", "span", true),
-                )
-                macro.tex != null -> listOf(
-                    HtmlFragment.Markup(
-                        "<span class=\"mdr-math mdr-math-inline\" data-tex=\"" + attribute(macro.tex) +
-                            "\" data-source=\"" + attribute(macro.source) + "\">",
-                        "span",
-                        false,
-                    ),
-                    HtmlFragment.TextRun(macro.source),
-                    HtmlFragment.Markup("</span>", "span", true),
-                )
-                else -> listOf(
-                    HtmlFragment.Markup(
-                        "<span class=\"mdr-math mdr-math-inline mdr-math-failed\" title=\"$ASCIIMATH_CONVERSION_FAILED\">",
-                        "span",
-                        false,
-                    ),
-                    HtmlFragment.TextRun(macro.source),
-                    HtmlFragment.Markup("</span>", "span", true),
-                )
+            val openTag = when {
+                latex -> "<span class=\"mdr-math mdr-math-inline\">"
+                macro.tex != null ->
+                    "<span class=\"mdr-math mdr-math-inline\" data-tex=\"" + attribute(macro.tex) +
+                        "\" data-source=\"" + attribute(macro.source) + "\">"
+                else -> "<span class=\"mdr-math mdr-math-inline mdr-math-failed\" title=\"$ASCIIMATH_CONVERSION_FAILED\">"
             }
+            val replacement = listOf(
+                HtmlFragment.Markup(openTag, "span", false),
+                HtmlFragment.TextRun(macro.source),
+                HtmlFragment.Markup("</span>", "span", true),
+            )
             val before = found.text.substring(0, found.start)
             val after = found.text.substring(found.end + close.length)
             parts.removeAt(found.index)
@@ -165,10 +151,10 @@ internal object AsciiDocMath {
      */
     fun withFootnoteLabels(parts: List<HtmlFragment.Part>, labels: Map<Int, String>): List<HtmlFragment.Part> {
         if (labels.isEmpty()) return parts
-        return parts.mapIndexed { i, part ->
-            if (part !is HtmlFragment.Markup || part.closing || part.tag != "a") return@mapIndexed part
-            val href = HtmlFragment.attribute(part, "href") ?: return@mapIndexed part
-            val index = FOOTNOTE_DEF.find(href)?.groupValues?.get(1)?.toIntOrNull() ?: return@mapIndexed part
+        return parts.map { part ->
+            if (part !is HtmlFragment.Markup || part.closing || part.tag != "a") return@map part
+            val href = HtmlFragment.attribute(part, "href") ?: return@map part
+            val index = FOOTNOTE_DEF.find(href)?.groupValues?.get(1)?.toIntOrNull() ?: return@map part
             labels[index]?.let { HtmlFragment.withAttribute(part, "data-footnote-label", it) } ?: part
         }
     }

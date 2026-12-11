@@ -6,10 +6,10 @@ import com.intellij.openapi.options.BoundConfigurable
 import com.intellij.openapi.ui.DialogPanel
 import com.intellij.ui.dsl.builder.AlignX
 import com.intellij.ui.dsl.builder.RightGap
-import com.intellij.ui.dsl.builder.bindText
 import com.intellij.ui.dsl.builder.bindIntText
 import com.intellij.ui.dsl.builder.bindItem
 import com.intellij.ui.dsl.builder.bindSelected
+import com.intellij.ui.dsl.builder.bindText
 import com.intellij.ui.dsl.builder.bindValue
 import com.intellij.ui.dsl.builder.panel
 import com.intellij.ui.dsl.builder.toNullableProperty
@@ -81,8 +81,9 @@ class MarkdownReviewConfigurable : BoundConfigurable(MarkdownReviewBundle.messag
                     .comment(MarkdownReviewBundle.message("settings.show.block.actions.comment"))
             }
             row {
-                label(MarkdownReviewBundle.message(if (AsciiDocSupport.isAvailable()) "settings.asciidoc.available" else "settings.asciidoc.missing"))
-                if (!AsciiDocSupport.isAvailable()) {
+                val asciiDocAvailable = AsciiDocSupport.isAvailable()
+                label(MarkdownReviewBundle.message(if (asciiDocAvailable) "settings.asciidoc.available" else "settings.asciidoc.missing"))
+                if (!asciiDocAvailable) {
                     browserLink(MarkdownReviewBundle.message("settings.asciidoc.install"), ASCIIDOC_MARKETPLACE_URL)
                 }
             }.rowComment(MarkdownReviewBundle.message("settings.asciidoc.comment"))

@@ -43,29 +43,12 @@ internal object AsciiMathToTex {
             return parts.joinToString(" ")
         }
 
-        /** One atom with its `/`, `_`, `^` and prime postfixes. */
+        /** One atom with its `_`, `^` and prime postfixes, followed by any `/` fractions. */
         private fun postfix(): String {
-            var node = atom()
-            while (position < tokens.size) {
-                when (val next = tokens[position].text) {
-                    "/" -> {
-                        position++
-                        node = "\\frac{${stripOuter(node)}}{${stripOuter(scriptedAtom())}}"
-                    }
-                    "_" -> {
-                        position++
-                        node = "${node}_{${script()}}"
-                    }
-                    "^" -> {
-                        position++
-                        node = "${node}^{${script()}}"
-                    }
-                    "'" -> {
-                        position++
-                        node += "'"
-                    }
-                    else -> break
-                }
+            var node = scriptedAtom()
+            while (position < tokens.size && tokens[position].text == "/") {
+                position++
+                node = "\\frac{${stripOuter(node)}}{${stripOuter(scriptedAtom())}}"
             }
             return node
         }
@@ -77,11 +60,11 @@ internal object AsciiMathToTex {
                 when (tokens[position].text) {
                     "_" -> {
                         position++
-                        node = "${node}_{${script()}}"
+                        node = "${node}_{${argument()}}"
                     }
                     "^" -> {
                         position++
-                        node = "${node}^{${script()}}"
+                        node = "${node}^{${argument()}}"
                     }
                     "'" -> {
                         position++
@@ -91,17 +74,6 @@ internal object AsciiMathToTex {
                 }
             }
             return node
-        }
-
-        /** A script argument: brackets are grouping, not visible delimiters. */
-        private fun script(): String = when (current()) {
-            "(", "[", "{", "{:", "(:" -> {
-                val close = closeFor(take())
-                val body = sequence(setOf(close))
-                expect(close)
-                body
-            }
-            else -> atom()
         }
 
         private fun atom(): String {
@@ -139,15 +111,9 @@ internal object AsciiMathToTex {
                 in FONTS -> "\\${FONTS[text]}{${argument()}}"
                 in FUNCTIONS -> FUNCTIONS[text]!!
                 in SYMBOLS -> SYMBOLS[text]!!
-                "/" -> fail()
-                "_", "^" -> fail()
-                ")", "]", "}", ":)", ":}", ">>" -> fail()
-                else -> when {
-                    NUMBER.matches(text) -> text
-                    LETTERS.matches(text) -> text
-                    text.length == 1 -> SYMBOLS[text] ?: text
-                    else -> text
-                }
+                "/", "_", "^", ")", "]", "}", ":)", ":}", ">>" -> fail()
+                // Numbers, unknown words and other characters stay as written.
+                else -> text
             }
         }
 
@@ -165,30 +131,13 @@ internal object AsciiMathToTex {
             openTex: String,
             closeTex: String,
         ): String {
-            val end = matchingClose(position - 1, open, close) ?: fail()
+            val end = matchingCloseIn(tokens, position - 1, open, close) ?: fail()
             val inner = tokens.subList(position, end)
             matrix(inner, open, close, environment)?.let {
                 position = end + 1
                 return it
             }
-            val body = sequence(setOf(close))
-            expect(close)
-            return openTex + body + closeTex
-        }
-
-        /** Matching close index in [tokens] for [open] at [start]. */
-        private fun matchingClose(start: Int, open: String, close: String): Int? {
-            var depth = 0
-            for (i in start until tokens.size) {
-                when (tokens[i].text) {
-                    open -> depth++
-                    close -> {
-                        depth--
-                        if (depth == 0) return i
-                    }
-                }
-            }
-            return null
+            return group(close, openTex, closeTex)
         }
 
         private fun matrix(inner: List<Token>, open: String, close: String, environment: String): String? {
@@ -205,6 +154,7 @@ internal object AsciiMathToTex {
             return "\\begin{$environment}$body\\end{$environment}"
         }
 
+        /** A command or script argument: brackets around it are grouping, not visible delimiters. */
         private fun argument(): String = when (current()) {
             "(", "[", "{", "{:", "(:" -> {
                 val close = closeFor(take())
@@ -220,7 +170,7 @@ internal object AsciiMathToTex {
                 take()
                 val close = closeFor(open)
                 val start = position
-                val end = matchingClose(position - 1, open, close) ?: fail()
+                val end = matchingCloseIn(tokens, position - 1, open, close) ?: fail()
                 val body = tokens.subList(start, end).joinToString(" ") { it.text }
                 position = end + 1
                 body
@@ -343,9 +293,6 @@ internal object AsciiMathToTex {
         }
         return result
     }
-
-    private val NUMBER = Regex("""\d+(\.\d+)?""")
-    private val LETTERS = Regex("""[A-Za-z]+""")
 
     private val MULTI = listOf(
         "<=>", "|->", "->>", ">->", "|--", "|==", "_|_", "!in", "...",

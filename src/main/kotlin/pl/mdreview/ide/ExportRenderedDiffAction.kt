@@ -165,21 +165,6 @@ open class ExportRenderedDiffAction(private val pdf: Boolean = false) : DumbAwar
         return StringUtil.convertLineSeparators(text)
     }
 
-    private fun notifyExported(project: Project, target: Path, ok: Boolean) {
-        if (ok) LocalFileSystem.getInstance().refreshNioFiles(listOf(target))
-        val notification = NotificationGroupManager.getInstance().getNotificationGroup(NOTIFICATION_GROUP)
-            .createNotification(
-                MarkdownReviewBundle.message(if (ok) "export.done" else "export.failed", target.toString()),
-                if (ok) NotificationType.INFORMATION else NotificationType.ERROR,
-            )
-        if (ok) {
-            notification.addAction(NotificationAction.createSimpleExpiring(MarkdownReviewBundle.message("export.open")) {
-                BrowserUtil.browse(target.toUri().toString())
-            })
-        }
-        notification.notify(project)
-    }
-
     /**
      * Loads [page] in an off-screen browser, waits until its diagrams and formulas are drawn, then writes the HTML
      * snapshot or prints the PDF to [target] and disposes the browser. Gives up after [TIMEOUT_SECONDS].
@@ -264,6 +249,22 @@ open class ExportRenderedDiffAction(private val pdf: Boolean = false) : DumbAwar
 
         fun available(e: AnActionEvent) =
             e.project != null && JBCefApp.isSupported() && ShowRenderedDiffAction.renderedChanges(e).isNotEmpty()
+
+        /** Reports where an export went, with a link to open the file, or that it failed. */
+        internal fun notifyExported(project: Project?, target: Path, ok: Boolean) {
+            if (ok) LocalFileSystem.getInstance().refreshNioFiles(listOf(target))
+            val notification = NotificationGroupManager.getInstance().getNotificationGroup(NOTIFICATION_GROUP)
+                .createNotification(
+                    MarkdownReviewBundle.message(if (ok) "export.done" else "export.failed", target.toString()),
+                    if (ok) NotificationType.INFORMATION else NotificationType.ERROR,
+                )
+            if (ok) {
+                notification.addAction(NotificationAction.createSimpleExpiring(MarkdownReviewBundle.message("export.open")) {
+                    BrowserUtil.browse(target.toUri().toString())
+                })
+            }
+            notification.notify(project)
+        }
 
         /** Registered in plugin.xml; the viewer's export notifies through it too. */
         const val NOTIFICATION_GROUP = "Markdown Review"

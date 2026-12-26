@@ -6,8 +6,19 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 
 ## [Unreleased]
 
+### Added
+
+- **Block toolbar on hover:** pointing at a block shows small buttons for Edit Source (on a side that can be edited),
+  Go to Source and the block menu, so these actions no longer depend on knowing the double-click, Ctrl/Cmd+click and
+  right-click gestures.
+- **Legend:** a line above the rendered diff explains the colors, glyphs and striped gaps and lists the block gestures.
+  Got It hides it; Settings | Tools | Markdown Review brings it back.
+
 ### Changed
 
+- **Changes no longer rely on color alone:** removed words are struck through and added words underlined in both
+  views, and each changed block's bar carries a glyph: `+` added, `−` removed, `~` modified, `⇅` moved. The change type
+  stays readable with red-green color blindness and in grayscale exports.
 - **Labelled gaps in the side-by-side view:** the empty space opposite an added, removed or moved block is now striped
   and outlined in that change's colour, and the first gap of a run says where the block went ("Added on the right →",
   "← Removed on the left"), so a gap no longer looks like a rendering glitch.

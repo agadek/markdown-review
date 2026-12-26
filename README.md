@@ -56,8 +56,8 @@ opens its source in the editor.
 window opens the selected Markdown or AsciiDoc changes in the rendered viewer, even when diffs open with the text
 viewer by default.
 
-Pointing at a block shows a small toolbar with Edit Source, Go to Source and the block menu, and a legend above the diff
-explains the markers until you click Got It. Right-click a block for **Go to Source**, **Open in Text Diff Here** and
+Pointing at a block outlines it and shows a small toolbar above it with Edit, Source and More, and a legend above the
+diff explains the markers until you click Got It. Right-click a block for **Go to Source**, **Open in Text Diff Here** and
 **Show History for This Block**. Open in Text Diff Here switches the window to the text viewer at the block's line. In a
 GitHub pull request window the menu starts with **Add Review Comment...**, which opens the text viewer at the block's
 last line and points to the gutter's + button there, so a review comment on the block is one click away. Show History

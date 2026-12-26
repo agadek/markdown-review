@@ -14,6 +14,7 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.actionSystem.AnAction
+import com.intellij.openapi.actionSystem.Separator
 import com.intellij.openapi.actionSystem.ToggleAction
 import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.testFramework.PlatformTestUtil
@@ -22,6 +23,7 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.jcef.JBCefApp
 import com.intellij.util.ui.UIUtil
+import pl.mdreview.api.BlockInfo
 import pl.mdreview.api.BlockStatus
 import pl.mdreview.api.DocumentFormat
 import pl.mdreview.api.RenderedDiff
@@ -98,6 +100,20 @@ class RenderedDiffViewerTest : BasePlatformTestCase() {
         val diff = view.shown.last()
         assertEquals(listOf(BlockStatus.MODIFIED), diff.changes.map { it.status })
         assertTrue(diff.bodyHtml.contains("data-side=\"left\""))
+    }
+
+    fun `test the status counts each kind of change and a move once`() {
+        fun block(idx: Int, status: BlockStatus, movedFrom: Int? = null, movedTo: Int? = null) =
+            BlockInfo(idx, status, null, null, movedFrom = movedFrom, movedTo = movedTo)
+        val changes = listOf(
+            block(1, BlockStatus.ADDED),
+            block(2, BlockStatus.ADDED),
+            block(3, BlockStatus.MODIFIED),
+            block(4, BlockStatus.REMOVED, movedTo = 7),
+            block(7, BlockStatus.ADDED, movedFrom = 4),
+        )
+        assertEquals(listOf("2 added", "1 modified", "1 moved"), RenderedDiffViewer.changeSummary(changes))
+        assertEmpty(RenderedDiffViewer.changeSummary(emptyList()))
     }
 
     fun `test a file over the size limit shows its size and renders anyway on request`() {
@@ -275,9 +291,14 @@ class RenderedDiffViewerTest : BasePlatformTestCase() {
         val viewer = RenderedDiffViewer(TestDiffContext(project), request, ViewMode.SIDE_BY_SIDE) { _, _ -> RecordingView() }
         Disposer.register(testRootDisposable, Disposable { viewer.dispose() })
         val toolbar = viewer.init()
+        val actions = toolbar.toolbarActions!!
+        // Previous and Next Change come first, then a separator.
+        assertEquals(viewer.navigationActions.reversed(), actions.take(2))
+        assertEquals(listOf("Previous Change", "Next Change"), names(actions.take(2)))
+        assertTrue(actions[2] is Separator)
         assertEquals(
             listOf<AnAction>(viewer.showWholeFileAction, viewer.exportGroup, viewer.settingsAction),
-            toolbar.toolbarActions,
+            actions.drop(3),
         )
         assertEquals("Show Whole File", viewer.showWholeFileAction.templatePresentation.text)
         assertEquals("Settings", viewer.settingsAction.templatePresentation.text)

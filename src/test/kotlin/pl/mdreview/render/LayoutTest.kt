@@ -35,6 +35,10 @@ class LayoutTest {
      */
     private fun measure(mode: ViewMode, theme: Theme = Theme.LIGHT): Map<String, String> {
         assumeTrue("Chrome is not installed", chrome != null)
+        return measured.getOrPut(mode to theme) { layOut(mode, theme) }
+    }
+
+    private fun layOut(mode: ViewMode, theme: Theme): Map<String, String> {
         val diff = MarkdownDiffEngine().diff(fixture("old.md"), fixture("new.md"))
         val page = DiffHtmlRenderer(RenderOptions(mode = mode, collapseUnchanged = false)).renderPage(diff, theme)
             .replace(Regex("<meta http-equiv=\"Content-Security-Policy\"[^>]*>"), "")
@@ -89,7 +93,20 @@ class LayoutTest {
         }
     }
 
+    @Test
+    fun `the label in a gap is readable over its stripes in light and dark themes`() {
+        for (theme in listOf(Theme.LIGHT, Theme.DARK)) {
+            val m = measure(ViewMode.SIDE_BY_SIDE, theme)
+            val contrast = m["gap.contrast"]?.toDouble() ?: error("no gap label measured: $m")
+            assertTrue(contrast >= 4.5, "${if (theme.dark) "dark" else "light"}: gap label contrast $contrast: $m")
+            assertEquals("solid", m["gap.border"], "$m")
+        }
+    }
+
     private companion object {
+        /** One Chrome run per page: JUnit makes a new instance for every test, so the results live here. */
+        val measured = mutableMapOf<Pair<ViewMode, Theme>, Map<String, String>>()
+
         /**
          * Measures the newest side of the page. A bar's x is the block's edge plus the resolved `left` of its
          * `::before`, and its width that of the `::before` box; "left"/"right" says which edge of the block it touches.
@@ -125,6 +142,21 @@ class LayoutTest {
               var xs = items.map(barX);
               out.push('list.items=' + items.length);
               if (xs.length) out.push('list.barSpread=' + (Math.max.apply(null, xs) - Math.min.apply(null, xs)));
+              // Contrast of the first gap label's text with its own background (WCAG relative luminance).
+              function rgb(c) {
+                var n = (c.match(/[\d.]+/g) || []).map(Number);
+                return /^color\(/.test(c) ? n.slice(0, 3).map(function(v) { return v * 255; }) : n.slice(0, 3);
+              }
+              function lum(c) {
+                return rgb(c).map(function(v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
+                  .reduce(function(sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
+              }
+              var label = document.querySelector('.mdr-placeholder-label');
+              if (label) {
+                var ls = getComputedStyle(label), a = lum(ls.color), b = lum(ls.backgroundColor);
+                out.push('gap.contrast=' + (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05));
+                out.push('gap.border=' + ls.borderTopStyle);
+              }
               var pre = document.createElement('pre');
               pre.id = 'mdr-layout';
               pre.textContent = out.join('\n');

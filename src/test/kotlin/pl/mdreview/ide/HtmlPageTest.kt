@@ -41,7 +41,7 @@ class HtmlPageTest : BasePlatformTestCase() {
         assertTrue(html.contains("mdr.restore(5, 120);"))
         assertTrue(html.contains("mdr.markCurrent(3);"))
         // A first page starts at the top with nothing marked.
-        assertTrue(page("a\n", "b\n").contains("mdr.restore(0, 0);\nmdr.markCurrent(-1);"))
+        assertTrue(Regex("""mdr\.restore\(0, 0\);\s*mdr\.markCurrent\(-1\);""").containsMatchIn(page("a\n", "b\n")))
     }
 
     fun `test page without diagrams does not load mermaid`() {

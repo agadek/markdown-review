@@ -66,10 +66,10 @@ the block's lines, for a file under version control.
 
 Settings | Tools | Markdown Review picks the viewer a Markdown or AsciiDoc diff opens with (**Rendered (side by
 side)**, **Rendered (merged)**, or text), can turn the rendered diff off for Markdown or for AsciiDoc so that format
-keeps IntelliJ's text diff, and holds the whitespace, collapse, pairing threshold, large-file,
-remote-image, Mermaid and math options. The colors of added, removed and modified blocks and of changed words are set per color scheme in
+keeps IntelliJ's text diff, and holds the whitespace, collapse and large-file options. The pairing threshold,
+remote-image, Mermaid, math and custom stylesheet options are in its collapsed **Advanced** section. The colors of added, removed and modified blocks and of changed words are set per color scheme in
 Settings | Editor | Color Scheme | Markdown Review; a color left unset follows the scheme's Diff colors. A custom
-stylesheet (a CSS file on the same settings page) can restyle the rendered view, for example to match a documentation
+stylesheet (a CSS file under Advanced on the same settings page) can restyle the rendered view, for example to match a documentation
 site, and the Export button on the viewer's toolbar saves the rendered diff as a standalone HTML file or a PDF.
 HTML export inlines local images up to 10 MB; larger images, or images of a format it does not know, stay as local
 `file:` links and open only on the machine that made the export.

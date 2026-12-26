@@ -13,6 +13,8 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
   right-click gestures.
 - **Legend:** a line above the rendered diff explains the colors, glyphs and striped gaps and lists the block gestures.
   Got It hides it; Settings | Tools | Markdown Review brings it back.
+- **First-run tip:** the first rendered diff shows a one-time balloon that names the
+  shortcuts for the next and previous change, and offers to open the text diff by default or the settings.
 - **See where the changes are:** an overview strip on the right edge of the rendered view marks every change in its
   color, like the editor's error stripe. Click a mark to jump to that change; its tooltip names the change type.
 - **Previous Change and Next Change on the toolbar,** with their shortcuts (F7 / Shift+F7 by default) in the tooltip.
@@ -24,6 +26,9 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 - **Changes no longer rely on color alone:** removed words are struck through and added words underlined in both
   views, and each changed block's bar carries a glyph: `+` added, `−` removed, `~` modified, `⇅` moved. The change type
   stays readable with red-green color blindness and in grayscale exports.
+- **Shorter settings page:** the options most people change come first; Mermaid, math, remote images, the pairing
+  threshold and the custom stylesheet moved to a collapsed **Advanced** section, which opens by itself when one of
+  them was changed. The AsciiDoc status line now sits next to the format checkboxes.
 - **Labelled gaps in the side-by-side view:** the empty space opposite an added, removed or moved block is now striped
   and outlined in that change's colour, and the first gap of a run says where the block went ("Added on the right →",
   "← Removed on the left"), so a gap no longer looks like a rendering glitch.

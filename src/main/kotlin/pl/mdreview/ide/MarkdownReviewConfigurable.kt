@@ -34,6 +34,13 @@ class MarkdownReviewConfigurable : BoundConfigurable(MarkdownReviewBundle.messag
             checkBox(MarkdownReviewBundle.message("settings.formats.markdown")).bindSelected(settings::renderMarkdown)
             checkBox(MarkdownReviewBundle.message("settings.formats.asciidoc")).bindSelected(settings::renderAsciiDoc)
         }.rowComment(MarkdownReviewBundle.message("settings.formats.comment"))
+        row {
+            val asciiDocAvailable = AsciiDocSupport.isAvailable()
+            label(MarkdownReviewBundle.message(if (asciiDocAvailable) "settings.asciidoc.available" else "settings.asciidoc.missing"))
+            if (!asciiDocAvailable) {
+                browserLink(MarkdownReviewBundle.message("settings.asciidoc.install"), ASCIIDOC_MARKETPLACE_URL)
+            }
+        }.rowComment(MarkdownReviewBundle.message("settings.asciidoc.comment"))
         group(MarkdownReviewBundle.message("settings.group.diff")) {
             row {
                 checkBox(MarkdownReviewBundle.message("toggle.ignore.whitespace")).bindSelected(settings::ignoreWhitespace)
@@ -41,6 +48,16 @@ class MarkdownReviewConfigurable : BoundConfigurable(MarkdownReviewBundle.messag
             row {
                 checkBox(MarkdownReviewBundle.message("toggle.collapse.unchanged")).bindSelected(settings::collapseUnchanged)
             }
+            row {
+                checkBox(MarkdownReviewBundle.message("settings.show.block.actions")).bindSelected(settings::showBlockActions)
+                    .comment(MarkdownReviewBundle.message("settings.show.block.actions.comment"))
+            }
+            row {
+                checkBox(MarkdownReviewBundle.message("settings.show.legend")).bindSelected(settings::showLegend)
+                    .comment(MarkdownReviewBundle.message("settings.show.legend.comment"))
+            }
+        }
+        collapsibleGroup(MarkdownReviewBundle.message("settings.group.advanced")) {
             row(MarkdownReviewBundle.message("settings.pairing.threshold")) {
                 slider(percent(DiffOptions.MIN_PAIRING_THRESHOLD), percent(DiffOptions.MAX_PAIRING_THRESHOLD), 5, 10)
                     .applyToComponent {
@@ -76,22 +93,7 @@ class MarkdownReviewConfigurable : BoundConfigurable(MarkdownReviewBundle.messag
                     .align(AlignX.FILL)
                     .comment(MarkdownReviewBundle.message("settings.custom.css.comment"))
             }
-            row {
-                checkBox(MarkdownReviewBundle.message("settings.show.block.actions")).bindSelected(settings::showBlockActions)
-                    .comment(MarkdownReviewBundle.message("settings.show.block.actions.comment"))
-            }
-            row {
-                checkBox(MarkdownReviewBundle.message("settings.show.legend")).bindSelected(settings::showLegend)
-                    .comment(MarkdownReviewBundle.message("settings.show.legend.comment"))
-            }
-            row {
-                val asciiDocAvailable = AsciiDocSupport.isAvailable()
-                label(MarkdownReviewBundle.message(if (asciiDocAvailable) "settings.asciidoc.available" else "settings.asciidoc.missing"))
-                if (!asciiDocAvailable) {
-                    browserLink(MarkdownReviewBundle.message("settings.asciidoc.install"), ASCIIDOC_MARKETPLACE_URL)
-                }
-            }.rowComment(MarkdownReviewBundle.message("settings.asciidoc.comment"))
-        }
+        }.apply { expanded = hasAdvancedChanges() }
         group(MarkdownReviewBundle.message("settings.group.large.files")) {
             row(MarkdownReviewBundle.message("settings.large.file.lines")) {
                 intTextField(1..Int.MAX_VALUE).bindIntText(settings::largeFileLines)
@@ -111,6 +113,19 @@ class MarkdownReviewConfigurable : BoundConfigurable(MarkdownReviewBundle.messag
                 browserLink(MarkdownReviewBundle.message("settings.support.commercial"), MarkdownReviewIcons.COMMERCIAL_LICENSE_URL)
             }.rowComment(MarkdownReviewBundle.message("settings.support.commercial.comment"))
         }
+    }
+
+    /**
+     * The Advanced section starts collapsed, so the page shows the everyday options first; it opens by itself when
+     * one of its options was changed, so nothing set there is out of sight.
+     */
+    internal fun hasAdvancedChanges(): Boolean {
+        val defaults = MarkdownReviewSettings.SettingsState()
+        return settings.pairingThreshold != defaults.pairingThreshold ||
+            settings.loadRemoteImages != defaults.loadRemoteImages ||
+            settings.renderMermaid != defaults.renderMermaid ||
+            settings.renderMath != defaults.renderMath ||
+            settings.customCssPath != defaults.customCssPath
     }
 
     /** The slider works in hundredths of the threshold. */

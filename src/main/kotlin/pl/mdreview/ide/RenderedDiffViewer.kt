@@ -161,6 +161,7 @@ class RenderedDiffViewer(
             action.registerCustomShortcutSet(KeymapUtil.getActiveKeymapShortcuts(action.shortcutActionId), root, disposable)
         }
         scheduleRender(0)
+        ApplicationManager.getApplication().invokeLater({ FirstRunNotice.showOnce(context.project) }, ModalityState.any())
         return FrameDiffTool.ToolbarComponents().apply {
             popupActions = listOf<AnAction>(
                 OptionToggle("toggle.ignore.whitespace", { settings.ignoreWhitespace }) {

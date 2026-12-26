@@ -175,6 +175,35 @@ class MarkdownReviewSettingsTest : BasePlatformTestCase() {
         return texts
     }
 
+    fun `test the Advanced section opens by itself only when one of its options was changed`() {
+        val settings = MarkdownReviewSettings.getInstance()
+        val saved = XmlSerializer.serialize(settings.state)
+        try {
+            settings.loadState(MarkdownReviewSettings.SettingsState())
+            assertFalse(MarkdownReviewConfigurable().hasAdvancedChanges())
+            settings.ignoreWhitespace = true
+            assertFalse("a General option keeps Advanced collapsed", MarkdownReviewConfigurable().hasAdvancedChanges())
+            settings.renderMermaid = false
+            assertTrue(MarkdownReviewConfigurable().hasAdvancedChanges())
+            settings.renderMermaid = true
+            settings.customCssPath = "/tmp/review.css"
+            assertTrue(MarkdownReviewConfigurable().hasAdvancedChanges())
+        } finally {
+            settings.loadState(XmlSerializer.deserialize(saved, MarkdownReviewSettings.SettingsState::class.java))
+        }
+    }
+
+    fun `test the first-run balloon is shown once and names the change shortcuts`() {
+        val settings = MarkdownReviewSettings()
+        assertFalse(settings.firstRunNoticeShown)
+        FirstRunNotice.showOnce(project, settings)
+        assertTrue(settings.firstRunNoticeShown)
+        // The flag is saved with the other settings.
+        val copy = XmlSerializer.deserialize(XmlSerializer.serialize(settings.state), MarkdownReviewSettings.SettingsState::class.java)
+        assertTrue(copy.firstRunNoticeShown)
+        assertTrue(FirstRunNotice.message(), FirstRunNotice.message().contains("F7"))
+    }
+
     fun `test settings page applies values to the service`() {
         val settings = MarkdownReviewSettings.getInstance()
         val saved = XmlSerializer.serialize(settings.state)

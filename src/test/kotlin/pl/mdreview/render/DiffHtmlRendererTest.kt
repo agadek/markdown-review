@@ -231,11 +231,13 @@ class DiffHtmlRendererTest {
     @Test
     fun `alerts render with their type and a note when the type changes`() {
         val html = render("> [!WARNING]\n> Careful.\n", "> [!CAUTION]\n> Careful.\n")
-        assertContains(html, "<blockquote class=\"mdr-alert mdr-alert-warning\"><p class=\"mdr-block mdr-modified mdr-alert-title\"><del class=\"mdr-del\">Warning</del></p>")
+        // No word diff on the title: the old and new titles in their own colors, the change as the note.
+        val icon = "<span class=\"mdr-alert-icon\" aria-hidden=\"true\"></span>"
+        assertContains(html, "<blockquote class=\"mdr-alert mdr-alert-warning\"><p class=\"mdr-block mdr-modified mdr-alert-title\">${icon}Warning</p>")
         assertContains(
             html,
             "<blockquote class=\"mdr-alert mdr-alert-caution\"><p class=\"mdr-block mdr-modified mdr-alert-title mdr-meta-changed\" " +
-                "data-change-note=\"Warning → Caution\"><ins class=\"mdr-ins\">Caution</ins></p>",
+                "data-change-note=\"Warning → Caution\">${icon}Caution</p>",
         )
         assertContains(html, "<blockquote class=\"mdr-alert mdr-alert-caution\"><div class=\"mdr-block mdr-equal\"><p>Careful.</p>")
         assertContains(DiffHtmlRenderer().css(), "--mdr-alert-caution")
@@ -572,7 +574,7 @@ class DiffHtmlRendererTest {
             val html = renderAdoc(left, right, mode)
             val sides = if (mode == ViewMode.SIDE_BY_SIDE) 2 else 1
             assertEquals(sides, Regex("mdr-container-admonition").findAll(html).count(), mode.name)
-            assertContains(html, "<p class=\"mdr-alert-title\">Note</p>", message = mode.name)
+            assertContains(html, "<p class=\"mdr-alert-title\"><span class=\"mdr-alert-icon\" aria-hidden=\"true\"></span>Note</p>", message = mode.name)
             assertContains(html, "<div class=\"mdr-alert-body\">The body ", message = mode.name)
             assertContains(html, "<del class=\"mdr-del\">by default</del>", message = mode.name)
             assertContains(html, "<ins class=\"mdr-ins\">unless enabled</ins>", message = mode.name)

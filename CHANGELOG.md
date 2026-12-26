@@ -26,6 +26,10 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
   **Render Anyway** button for that window and a link to the limit in Settings. A runtime without JCEF and the AsciiDoc
   renderer starting up get the same centered notice, the latter with a spinner. While a page re-renders after an edit,
   the status shows "Updating...".
+- **Changed alert types read cleanly:** when a `> [!NOTE]` becomes `> [!WARNING]`, both titles keep their own color
+  instead of alert-colored text on a red or green word mark, which was hard to read. The change shows as one small
+  "Note → Warning" pill after the new title instead of a second line under it. Alert titles also get GitHub's type
+  icons.
 
 ### Fixed
 

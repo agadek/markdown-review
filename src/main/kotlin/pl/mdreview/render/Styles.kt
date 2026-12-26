@@ -52,7 +52,7 @@ html, body { background: var(--md-bg, var(--mdr-bg)); color: var(--md-fg, var(--
 .mdr-block.mdr-modified { background: var(--md-modified-bg, transparent); }
 .mdr-empty { padding: 0.6em 0; }
 
-ul.mdr-li, ol.mdr-li { margin: 0; padding-left: calc(1.8em + var(--depth, 0) * 1.8em); }
+ul.mdr-li, ol.mdr-li { margin: 0; padding-left: calc(2.6em + var(--depth, 0) * 1.8em); }
 ul.mdr-li > li > p, ol.mdr-li > li > p { margin: 0.15em 0; }
 ul.mdr-li > li.mdr-block > :first-child, ol.mdr-li > li.mdr-block > :first-child { margin-top: 0; }
 ul.mdr-li > li.mdr-block, ol.mdr-li > li.mdr-block { padding-top: 0.1em; padding-bottom: 0.1em; }
@@ -63,11 +63,12 @@ table.mdr-trow td { border-top-width: 0; }
 tr.mdr-block::before { content: none; display: none; }
 .mdr-sbs .mdr-side > table.mdr-trow { height: 100%; }
 
-.mdr-fence { margin-top: 0.4em; padding: 0.1em 0.8em; background: var(--mdr-code-bg); color: var(--mdr-muted);
+.mdr-fence { margin-top: 0.4em; padding: 0.1em 0.8em 0.1em 1.85em; background: var(--mdr-code-bg); color: var(--mdr-muted);
   font-family: var(--mdr-mono); font-size: 0.75em; border-radius: 4px 4px 0 0; }
-.mdr-fence.mdr-block::before, .mdr-codeline.mdr-block::before { top: 0; bottom: 0; }
+.mdr-fence.mdr-block::before, .mdr-codeline.mdr-block::before { top: 0; bottom: 0; width: 1.4em; padding-top: 0; font-size: 0.85em; line-height: 1.45; }
 .mdr-codeline { padding: 0; }
-.mdr-codeline > pre { margin: 0 !important; border-radius: 0; padding-top: 0; padding-bottom: 0; }
+/* Room on the left of every code line for the change glyph, so changed and unchanged lines stay aligned. */
+.mdr-codeline > pre { margin: 0 !important; border-radius: 0; padding-top: 0; padding-bottom: 0; padding-left: 1.55em; }
 .mdr-codeline.mdr-added > pre, .mdr-codeline.mdr-removed > pre { background: transparent; }
 .mdr-fm-line > pre { color: var(--mdr-muted); }
 

@@ -14,6 +14,12 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 - **Legend:** a line above the rendered diff explains the colors, glyphs and striped gaps and lists the block gestures.
   Got It hides it; Settings | Tools | Markdown Review brings it back.
 
+### Changed
+
+- **Changes no longer rely on color alone:** removed words are struck through and added words underlined in both
+  views, and each changed block's bar carries a glyph: `+` added, `−` removed, `~` modified, `⇅` moved. The change type
+  stays readable with red-green color blindness and in grayscale exports.
+
 ## [1.5.0] - 2026-12-11
 
 ### Added

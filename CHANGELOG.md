@@ -6,6 +6,8 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-26
+
 ### Added
 
 - **Block toolbar on hover:** pointing at a block outlines it and shows labelled buttons for Edit (on a side that can

@@ -18,7 +18,7 @@ object FirstRunNotice {
         if (settings.firstRunNoticeShown || project?.isDisposed == true) return
         settings.firstRunNoticeShown = true
         NotificationGroupManager.getInstance()
-            .getNotificationGroup(NOTIFICATION_GROUP)
+            .getNotificationGroup(ExportRenderedDiffAction.NOTIFICATION_GROUP)
             .createNotification(
                 MarkdownReviewBundle.message("first.run.title"),
                 message(),
@@ -45,6 +45,4 @@ object FirstRunNotice {
             shortcut(IdeActions.ACTION_PREVIOUS_DIFF, "Shift+F7"),
         )
     }
-
-    private const val NOTIFICATION_GROUP = "Markdown Review"
 }

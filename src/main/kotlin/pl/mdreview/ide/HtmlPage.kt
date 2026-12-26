@@ -142,7 +142,7 @@ object HtmlPage {
 
     /**
      * The labels of the block toolbar that hover shows (edit source, go to source, more actions) and, while
-     * [legend], the legend of change markers and block gestures above the diff.
+     * [legend], the change summary above the diff: a count per change type, with the block gestures behind a ? button.
      */
     fun hintsJs(actions: BlockActions, legend: Boolean): String {
         val click = if (SystemInfo.isMac) "Cmd" else "Ctrl"
@@ -154,9 +154,10 @@ object HtmlPage {
         }.joinToString(" \u00B7 ")
         return "mdr.hints({legend: $legend, edit: ${text("hover.edit")}, source: ${text("hover.source", click)}, " +
             "more: ${text("hover.more")}, editLabel: ${text("hover.edit.label")}, sourceLabel: ${text("hover.source.label")}, " +
-            "moreLabel: ${text("hover.more.label")}, added: ${text("legend.added")}, removed: ${text("legend.removed")}, " +
-            "modified: ${text("legend.modified")}, moved: ${text("legend.moved")}, " +
-            "placeholder: ${text("legend.placeholder")}, hints: ${jsString(hints)}, dismiss: ${text("legend.dismiss")}});"
+            "moreLabel: ${text("hover.more.label")}, added: ${text("status.count.added")}, removed: ${text("status.count.removed")}, " +
+            "modified: ${text("status.count.modified")}, moved: ${text("status.count.moved")}, " +
+            "placeholder: ${text("legend.placeholder")}, step: ${text("legend.step")}, help: ${text("legend.help")}, " +
+            "hints: ${jsString(hints)}, dismiss: ${text("legend.dismiss")}});"
     }
 
     /** The calls that add the block buttons and turn on source editing, or nothing when the page has neither. */
@@ -489,28 +490,46 @@ object HtmlPage {
         .mdr-hover button:hover { background: var(--mdr-button-hover); }
         .mdr-hover button:focus-visible { outline: 2px solid var(--md-link); outline-offset: -2px; }
         .mdr-hover button[hidden] { display: none; }
-        /* The legend above the diff: what the markers mean and which gestures a block takes. */
+        /*
+         * The change summary above the diff, sticky at the top: a count per change type (a click steps through them),
+         * what a striped gap means, and a ? button for the block gestures. The column header sticks under it.
+         */
         .mdr-legend {
-          display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0 var(--mdr-gap, 16px);
-          padding: 6px 2px; border-bottom: 1px solid var(--md-border); color: var(--md-muted);
-          font-family: var(--md-font); font-size: 0.85em; line-height: 1.4;
+          position: sticky; top: 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px;
+          padding: 5px var(--mdr-gap, 16px); background: var(--md-bg); border-bottom: 1px solid var(--md-border);
+          color: var(--md-muted); font-family: var(--md-font); font-size: 0.85em; line-height: 1.4;
         }
-        .mdr-legend-item { display: inline-flex; align-items: center; gap: 5px; color: var(--md-fg); }
+        .mdr-sbs-header { top: var(--mdr-sticky-top, 0); }
+        /* Anchor links and jumps to a change land below the bar, not under it. */
+        html { scroll-padding-top: var(--mdr-sticky-top, 0); }
+        .mdr-legend-chip {
+          padding: 1px 9px; font: inherit; font-weight: 600; background: var(--md-bg); border: 1px solid currentColor;
+          border-radius: 10px; cursor: pointer;
+        }
+        .mdr-legend-chip:hover { background: color-mix(in srgb, currentColor 12%, var(--md-bg)); }
+        .mdr-legend-chip:focus-visible, .mdr-legend-help:focus-visible { outline: 2px solid var(--md-link); outline-offset: 1px; }
+        /* The change color mixed toward the text, so the count stays readable on the page background. */
+        .mdr-legend-added { color: color-mix(in srgb, var(--mdr-added-marker) 60%, var(--md-fg)); }
+        .mdr-legend-removed { color: color-mix(in srgb, var(--mdr-removed-marker) 60%, var(--md-fg)); }
+        .mdr-legend-modified { color: color-mix(in srgb, var(--mdr-modified-marker) 60%, var(--md-fg)); }
+        .mdr-legend-moved { color: color-mix(in srgb, var(--mdr-moved-marker) 60%, var(--md-fg)); }
+        .mdr-legend-gap { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border: 1px dashed var(--md-border); border-radius: 10px; }
         .mdr-legend-swatch {
-          display: inline-grid; place-items: center; width: 16px; height: 16px; box-sizing: border-box;
-          border-inline-start: 3px solid transparent; border-radius: 3px; font-size: 11px; font-weight: 700;
+          width: 12px; height: 12px; border-radius: 2px; opacity: 0.6;
+          background: repeating-linear-gradient(-45deg, transparent 0 3px, var(--md-muted) 3px 4px);
         }
-        .mdr-legend-added .mdr-legend-swatch { background: var(--md-added-bg); border-inline-start-color: var(--mdr-added-marker); color: var(--mdr-added-marker); }
-        .mdr-legend-removed .mdr-legend-swatch { background: var(--md-removed-bg); border-inline-start-color: var(--mdr-removed-marker); color: var(--mdr-removed-marker); }
-        .mdr-legend-modified .mdr-legend-swatch { background: var(--md-modified-bg); border-inline-start-color: var(--mdr-modified-marker); color: var(--mdr-modified-marker); }
-        .mdr-legend-moved .mdr-legend-swatch { border-inline-start-color: var(--mdr-moved-marker); color: var(--mdr-moved-marker); }
-        .mdr-legend-placeholder .mdr-legend-swatch { background: repeating-linear-gradient(-45deg, transparent 0 3px, var(--md-muted) 3px 4px); opacity: 0.6; }
-        .mdr-legend-hints { flex: 1 1 auto; }
+        .mdr-legend-tip { flex: 1 1 auto; }
+        .mdr-legend-help {
+          width: 22px; height: 22px; padding: 0; font: inherit; color: var(--mdr-button-fg); background: var(--mdr-button-bg);
+          border: 1px solid var(--mdr-button-border); border-radius: 50%; cursor: pointer;
+        }
+        .mdr-legend-help:hover, .mdr-legend-dismiss:hover { background: var(--mdr-button-hover); }
+        .mdr-legend-hints { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+        .mdr-legend-hints[hidden] { display: none; }
         .mdr-legend-dismiss {
           padding: 2px 10px; font: inherit; color: var(--mdr-button-fg); background: var(--mdr-button-bg);
           border: 1px solid var(--mdr-button-border); border-radius: 4px; cursor: pointer;
         }
-        .mdr-legend-dismiss:hover { background: var(--mdr-button-hover); }
         /* Printing (PDF export) keeps the diff colors and leaves out what only works in the IDE. */
         * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         @media print { .mdr-actions, .mdr-editor, .mdr-overview, .mdr-overview-pill, .mdr-hover, .mdr-legend { display: none !important; } .mdr-current, .mdr-current > [data-side] { outline: none; } }
@@ -551,6 +570,39 @@ object HtmlPage {
           var stamp = '';
           var editSides = {}, editHint = '', editRefused = '', editLabel = '', asked = null, editor = null;
           var hintText = null, hover = null;
+          function changeKind(el) {
+            if (el.classList.contains('mdr-moved')) return 'moved';
+            var m = /\bblk-(added|removed|modified)\b/.exec(el.className);
+            return m && m[1];
+          }
+          // The rows of one change type, in page order; a move by its new place only, so it counts once.
+          function ofKind(type) {
+            return Array.prototype.filter.call(document.querySelectorAll('[data-idx]'), function(el) {
+              return changeKind(el) === type && !(type === 'moved' && el.hasAttribute('data-moved-to'));
+            });
+          }
+          // The next of [list] after the current change, or after the top of the window when none is current.
+          function step(list) {
+            var cur = document.querySelector('[data-idx].mdr-current');
+            var next = list.filter(function(el) {
+              return cur ? cur.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING
+                : box(el).getBoundingClientRect().top > stickyTop() + 1;
+            })[0] || list[0];
+            if (next) jump(next.getAttribute('data-idx'));
+          }
+          // Marks a change current and scrolls to it, and tells Kotlin, so F7 goes on from there.
+          function jump(idx) {
+            mdr.goTo(idx);
+            mdrSend('goto|' + idx);
+          }
+          // Where the page's sticky bars (the change summary, the side-by-side column header) end.
+          function stickyTop() {
+            var bottom = 0;
+            document.querySelectorAll('.mdr-legend, .mdr-sbs-header').forEach(function(el) {
+              bottom = Math.max(bottom, el.getBoundingClientRect().bottom);
+            });
+            return bottom;
+          }
           function editable(cell) {
             return !!(cell && cell.closest('[data-idx]') && editSides[cell.getAttribute('data-side')]);
           }
@@ -599,11 +651,9 @@ object HtmlPage {
               bar.querySelector('[data-hover="edit"]').hidden = !editable(cell);
               cell.appendChild(bar);
             }
-            // With no room above (the page top or the sticky column header) it sits in the block's top corner,
+            // With no room above (the page top or a sticky bar) it sits in the block's top corner,
             // where the merged view's revert and apply buttons are: then it keeps left of them.
-            var header = document.querySelector('.mdr-sbs-header');
-            var limit = header ? header.getBoundingClientRect().bottom : 0;
-            var inside = cell.getBoundingClientRect().top - bar.offsetHeight < limit;
+            var inside = cell.getBoundingClientRect().top - bar.offsetHeight < stickyTop();
             var buttons = inside && !document.querySelector('.mdr-sbs') ? cell.querySelector('.mdr-actions') : null;
             var right = buttons ? (buttons.offsetWidth + 8) + 'px' : '';
             bar.classList.toggle('mdr-hover-inside', inside);
@@ -680,11 +730,6 @@ object HtmlPage {
               strip.className = 'mdr-overview';
               strip.setAttribute('aria-hidden', 'true');
               document.body.appendChild(strip);
-              function kind(el) {
-                if (el.classList.contains('mdr-moved')) return 'moved';
-                var m = /\bblk-(added|removed|modified)\b/.exec(el.className);
-                return m && m[1];
-              }
               var thumb = document.createElement('div');
               thumb.className = 'mdr-overview-thumb';
               var pill = document.createElement('button');
@@ -714,10 +759,6 @@ object HtmlPage {
                 var count = n === 1 ? labels.one : labels.many.replace('{0}', n);
                 pill.textContent = count + ' \u00B7 ' + (down ? labels.below : labels.above);
               }
-              function jump(idx) {
-                mdr.goTo(idx);
-                mdrSend('goto|' + idx);
-              }
               pill.addEventListener('click', function() { if (next) jump(next.idx); });
               var moving = false;
               window.addEventListener('scroll', function() {
@@ -733,7 +774,7 @@ object HtmlPage {
                 var total = document.documentElement.scrollHeight;
                 var rows = document.querySelectorAll('[data-idx]');
                 for (var i = 0; i < rows.length; i++) {
-                  var type = kind(rows[i]);
+                  var type = changeKind(rows[i]);
                   var el = box(rows[i]);
                   if (!type || !el.getClientRects().length) continue;
                   var r = el.getBoundingClientRect();
@@ -771,28 +812,67 @@ object HtmlPage {
               var bar = document.createElement('div');
               bar.className = 'mdr-legend';
               bar.setAttribute('role', 'note');
-              [['added', '+'], ['removed', '\u2212'], ['modified', '~'], ['moved', '\u21C5'], ['placeholder', '']].forEach(function(k) {
-                var item = document.createElement('span');
-                item.className = 'mdr-legend-item mdr-legend-' + k[0];
+              // One count per change type that occurs; a click steps through the changes of that type.
+              [['added', '+'], ['removed', '\u2212'], ['modified', '~'], ['moved', '\u21C5']].forEach(function(k) {
+                var list = ofKind(k[0]);
+                if (!list.length) return;
+                var chip = document.createElement('button');
+                chip.type = 'button';
+                chip.className = 'mdr-legend-chip mdr-legend-' + k[0];
+                chip.textContent = k[1] + ' ' + spec[k[0]].replace('{0}', list.length);
+                chip.title = spec.step;
+                chip.addEventListener('click', function() { step(list); });
+                bar.appendChild(chip);
+              });
+              if (document.querySelector('.mdr-placeholder')) {
+                var gap = document.createElement('span');
+                gap.className = 'mdr-legend-gap';
                 var swatch = document.createElement('span');
                 swatch.className = 'mdr-legend-swatch';
-                swatch.textContent = k[1];
-                item.appendChild(swatch);
-                item.appendChild(document.createTextNode(spec[k[0]]));
-                bar.appendChild(item);
-              });
-              var tips = document.createElement('span');
-              tips.className = 'mdr-legend-hints';
-              tips.textContent = spec.hints;
-              bar.appendChild(tips);
+                gap.appendChild(swatch);
+                gap.appendChild(document.createTextNode(spec.placeholder));
+                bar.appendChild(gap);
+              }
+              var tip = document.createElement('span');
+              tip.className = 'mdr-legend-tip';
+              if (bar.querySelector('.mdr-legend-chip')) tip.textContent = spec.step;
+              bar.appendChild(tip);
+              // The block gestures and Got It sit behind the ? button, on a line of their own.
+              var help = document.createElement('button');
+              help.type = 'button';
+              help.className = 'mdr-legend-help';
+              help.textContent = '?';
+              help.title = spec.help;
+              help.setAttribute('aria-label', spec.help);
+              help.setAttribute('aria-expanded', 'false');
+              bar.appendChild(help);
+              var more = document.createElement('div');
+              more.className = 'mdr-legend-hints';
+              more.hidden = true;
+              more.appendChild(document.createTextNode(spec.hints));
               var ok = document.createElement('button');
               ok.type = 'button';
               ok.className = 'mdr-legend-dismiss';
               ok.textContent = spec.dismiss;
-              ok.addEventListener('click', function() { bar.remove(); mdrSend('legend|hide'); });
-              bar.appendChild(ok);
+              ok.addEventListener('click', function() {
+                sticky.disconnect();
+                bar.remove();
+                document.documentElement.style.removeProperty('--mdr-sticky-top');
+                mdrSend('legend|hide');
+              });
+              more.appendChild(ok);
+              bar.appendChild(more);
+              var sticky = new ResizeObserver(function() {
+                document.documentElement.style.setProperty('--mdr-sticky-top', bar.offsetHeight + 'px');
+              });
+              help.addEventListener('click', function() {
+                more.hidden = !more.hidden;
+                help.setAttribute('aria-expanded', String(!more.hidden));
+              });
               var root = document.querySelector('.mdr-root');
               if (root) root.parentNode.insertBefore(bar, root); else document.body.insertBefore(bar, document.body.firstChild);
+              // The bar sticks to the top; the side-by-side column header sticks right under it.
+              sticky.observe(bar);
             },
             editing: function(sides, pageStamp, hint, refused, label) {
               editSides = sides; stamp = pageStamp; editHint = hint; editRefused = refused; editLabel = label;
@@ -877,6 +957,7 @@ object HtmlPage {
             },
             snapshot: function() {
               var doc = document.documentElement.cloneNode(true);
+              doc.style.removeProperty('--mdr-sticky-top');
               var drop = doc.querySelectorAll('script, .mdr-actions, .mdr-editor, .mdr-overview, .mdr-overview-pill, .mdr-hover, .mdr-legend');
               for (var i = 0; i < drop.length; i++) drop[i].remove();
               ['mdr-current', 'mdr-editing', 'mdr-gutter', 'mdr-gutter-wide'].forEach(function(cls) {
@@ -892,8 +973,8 @@ object HtmlPage {
               var el = idx > 0 || offset > 0 ? block(idx) : null;
               if (!el) return;
               reveal(el);
-              box(el).scrollIntoView({block: 'start'});
-              if (offset > 0) window.scrollBy(0, offset);
+              // Measured from the window's top, as the scroll message is, so the sticky bars' scroll padding stays out.
+              window.scrollTo(0, box(el).getBoundingClientRect().top + window.scrollY + offset);
             },
             // Keeps the change navigation outline across a re-render, without scrolling, while the block is a change.
             markCurrent: function(idx) {

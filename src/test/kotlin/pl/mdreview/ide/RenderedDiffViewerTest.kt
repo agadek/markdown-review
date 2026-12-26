@@ -14,6 +14,7 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.actionSystem.AnAction
+import com.intellij.openapi.actionSystem.Separator
 import com.intellij.openapi.actionSystem.ToggleAction
 import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.testFramework.PlatformTestUtil
@@ -109,13 +110,6 @@ class RenderedDiffViewerTest : BasePlatformTestCase() {
         )
         assertEquals(listOf("2 added", "1 modified", "1 moved"), RenderedDiffViewer.changeSummary(changes))
         assertEmpty(RenderedDiffViewer.changeSummary(emptyList()))
-    }
-
-    fun `test previous and next change are on the toolbar before the other actions`() {
-        val request = SimpleDiffRequest("test", content("old.md", "a\n"), content("new.md", "b\n"), "old", "new")
-        val (viewer, _) = open(request, ViewMode.SIDE_BY_SIDE)
-        val toolbar = viewer.init().toolbarActions!!
-        assertEquals(listOf("Previous Change", "Next Change"), toolbar.take(2).map { it.templatePresentation.text })
     }
 
     fun `test AsciiDoc waits for the renderer before the first render`() {
@@ -261,9 +255,14 @@ class RenderedDiffViewerTest : BasePlatformTestCase() {
         val viewer = RenderedDiffViewer(TestDiffContext(project), request, ViewMode.SIDE_BY_SIDE) { _, _ -> RecordingView() }
         Disposer.register(testRootDisposable, Disposable { viewer.dispose() })
         val toolbar = viewer.init()
+        val actions = toolbar.toolbarActions!!
+        // Previous and Next Change come first, then a separator.
+        assertEquals(viewer.navigationActions.reversed(), actions.take(2))
+        assertEquals(listOf("Previous Change", "Next Change"), names(actions.take(2)))
+        assertTrue(actions[2] is Separator)
         assertEquals(
             listOf<AnAction>(viewer.showWholeFileAction, viewer.exportGroup, viewer.settingsAction),
-            toolbar.toolbarActions,
+            actions.drop(3),
         )
         assertEquals("Show Whole File", viewer.showWholeFileAction.templatePresentation.text)
         assertEquals("Settings", viewer.settingsAction.templatePresentation.text)

@@ -15,7 +15,7 @@ Colors and fonts are CSS variables (`--mdr-bg`, `--mdr-fg`, `--mdr-added-bg`, `-
 | Class | Element | Meaning |
 |---|---|---|
 | `mdr-root` | `div` | Document root, always present. |
-| `mdr-sbs` | together with `mdr-root` | Side-by-side view (requirement 1). Removed: red background, no strikethrough. |
+| `mdr-sbs` | together with `mdr-root` | Side-by-side view (requirement 1). Removed block: red background, the block itself not struck through. |
 | `mdr-merged` | together with `mdr-root` | Merged view (requirement 2). Removed: red background and strikethrough. |
 | `mdr-sbs-header` | `div` with two children | Sticky header with file names/revisions (left, right). |
 | `mdr-row` | `div` in `.mdr-sbs` | Grid row: exactly two `.mdr-side` + optional `.mdr-actions`. Matching blocks share a row, so they stay aligned. Attribute `data-block-id`. |
@@ -31,10 +31,10 @@ Colors and fonts are CSS variables (`--mdr-bg`, `--mdr-fg`, `--mdr-added-bg`, `-
 | Status class | Render |
 |---|---|
 | `mdr-equal` | no markers |
-| `mdr-added` | green background + green bar on the left |
-| `mdr-removed` | red background + red bar; in `.mdr-merged` also struck through |
-| `mdr-modified` | blue bar; details as inline changes |
-| `mdr-moved` | purple bar and a light gradient; optional `data-moved-from` / `data-moved-to` with a block id |
+| `mdr-added` | green background + green bar on the left with a `+` glyph |
+| `mdr-removed` | red background + red bar with a `−` glyph; in `.mdr-merged` also struck through |
+| `mdr-modified` | blue bar with a `~` glyph; details as inline changes |
+| `mdr-moved` | purple bar with a `⇅` glyph and a light gradient; optional `data-moved-from` / `data-moved-to` with a block id |
 
 Additional block classes:
 
@@ -66,8 +66,8 @@ A `<details>` element spanning several Markdown blocks is rendered as `<details 
 
 | Element / class | Meaning |
 |---|---|
-| `<ins class="mdr-ins">` | Added fragment (stronger green). |
-| `<del class="mdr-del">` | Removed fragment (stronger red). Struck through only in `.mdr-merged`. In the side-by-side view `del` is on the left and `ins` on the right; in the merged view they sit next to each other: `del` first, then `ins`. |
+| `<ins class="mdr-ins">` | Added fragment (stronger green), underlined. |
+| `<del class="mdr-del">` | Removed fragment (stronger red), struck through in both views. In the side-by-side view `del` is on the left and `ins` on the right; in the merged view they sit next to each other: `del` first, then `ins`. |
 | `mdr-ws` | Whitespace-only change visible in the render (e.g. hard line break). |
 | `mdr-ws-break` | Together with `mdr-ws`: empty `span` before `<br>`, draws a ↵ symbol. |
 | `mdr-link-changed` | On `<a>`: same text, different URL. Old address in `title`. |
@@ -78,7 +78,7 @@ A `<details>` element spanning several Markdown blocks is rendered as `<details 
 
 | Class | Where | Meaning |
 |---|---|---|
-| `mdr-block` + status | `tr` | Table row as a block; background on the cells, bar on the first cell. |
+| `mdr-block` + status | `tr` | Table row as a block; background on the cells, bar and glyph on the first cell. |
 | `mdr-cell-added` / `mdr-cell-removed` | `td`, `th` | A single added/removed cell. |
 | `mdr-col-added` / `mdr-col-removed` | `td`, `th`, `col` | Cells of an added/removed column. |
 | `mdr-line` + `mdr-added` / `mdr-removed` / `mdr-modified` | `span` in `pre code` | One line of a code block or front matter. Each line is its own `span` (no `\n` between them, `display: block`). |

@@ -6,8 +6,19 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 
 ## [Unreleased]
 
+### Added
+
+- **Block toolbar on hover:** pointing at a block shows small buttons for Edit Source (on a side that can be edited),
+  Go to Source and the block menu, so these actions no longer depend on knowing the double-click, Ctrl/Cmd+click and
+  right-click gestures.
+- **Legend:** a line above the rendered diff explains the colors, glyphs and striped gaps and lists the block gestures.
+  Got It hides it; Settings | Tools | Markdown Review brings it back.
+
 ### Changed
 
+- **Changes no longer rely on color alone:** removed words are struck through and added words underlined in both
+  views, and each changed block's bar carries a glyph: `+` added, `−` removed, `~` modified, `⇅` moved. The change type
+  stays readable with red-green color blindness and in grayscale exports.
 - **Changed alert types read cleanly:** when a `> [!NOTE]` becomes `> [!WARNING]`, both titles keep their own color
   instead of alert-colored text on a red or green word mark, which was hard to read. The change shows as one small
   "Note → Warning" pill after the new title instead of a second line under it. Alert titles also get GitHub's type

@@ -8,6 +8,11 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 
 ### Added
 
+- **Block toolbar on hover:** pointing at a block shows small buttons for Edit Source (on a side that can be edited),
+  Go to Source and the block menu, so these actions no longer depend on knowing the double-click, Ctrl/Cmd+click and
+  right-click gestures.
+- **Legend:** a line above the rendered diff explains the colors, glyphs and striped gaps and lists the block gestures.
+  Got It hides it; Settings | Tools | Markdown Review brings it back.
 - **First-run tip:** the first rendered diff shows a one-time balloon that names the
   shortcuts for the next and previous change, and offers to open the text diff by default or the settings.
 

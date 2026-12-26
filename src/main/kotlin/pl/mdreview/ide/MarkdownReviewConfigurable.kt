@@ -52,6 +52,10 @@ class MarkdownReviewConfigurable : BoundConfigurable(MarkdownReviewBundle.messag
                 checkBox(MarkdownReviewBundle.message("settings.show.block.actions")).bindSelected(settings::showBlockActions)
                     .comment(MarkdownReviewBundle.message("settings.show.block.actions.comment"))
             }
+            row {
+                checkBox(MarkdownReviewBundle.message("settings.show.legend")).bindSelected(settings::showLegend)
+                    .comment(MarkdownReviewBundle.message("settings.show.legend.comment"))
+            }
         }
         collapsibleGroup(MarkdownReviewBundle.message("settings.group.advanced")) {
             row(MarkdownReviewBundle.message("settings.pairing.threshold")) {

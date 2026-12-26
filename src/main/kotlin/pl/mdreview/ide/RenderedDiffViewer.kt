@@ -20,8 +20,6 @@ import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
-import com.intellij.openapi.actionSystem.DataContext
-import com.intellij.openapi.actionSystem.DataKey
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.actionSystem.Separator
@@ -440,14 +438,13 @@ class RenderedDiffViewer(
 
     /**
      * True in a pull request's diff window, where lines take review comments. The review plugins are optional, so
-     * this asks the window's data provider for their view model by id instead of linking against them.
+     * this looks for their review actions among the window's context actions by id instead of linking against them.
      */
     internal fun isReviewWindow(): Boolean {
         if (context !is DiffContextEx) return false
-        val provider = context.getUserData(DiffUserDataKeys.DATA_PROVIDER) ?: return false
-        // DataProvider.getData is override-only: read the provider through a data context instead.
-        val data = DataManager.getInstance().customizeDataContext(DataContext.EMPTY_CONTEXT, provider)
-        return REVIEW_DATA_IDS.any { id -> runCatching { data.getData(DataKey.create<Any>(id)) }.getOrNull() != null }
+        val actions = context.getUserData(DiffUserDataKeys.CONTEXT_ACTIONS) ?: return false
+        val manager = ActionManager.getInstance()
+        return actions.any { action -> manager.getId(action) in REVIEW_ACTION_IDS }
     }
 
     /**
@@ -547,10 +544,10 @@ class RenderedDiffViewer(
         const val NOTIFICATION_GROUP = "Markdown Review"
 
         /**
-         * Data ids under which a pull request diff window publishes its review view model: the GitHub plugin's
-         * `GHPRDiffViewModel.DATA_KEY`.
+         * Actions that only a pull request diff window puts among its context actions: the GitHub plugin's
+         * "Submit Review" (see `GHPRDiffService.createDiffContext` in intellij-community).
          */
-        val REVIEW_DATA_IDS = listOf("GitHub.PullRequest.Diff.ViewModel")
+        val REVIEW_ACTION_IDS = setOf("Github.PullRequest.Review.Submit")
 
         fun defaultView(parent: Disposable, onSourceClick: (String, Int) -> Unit): RenderedDiffView =
             if (JBCefApp.isSupported()) MarkdownDiffPanel(parent, onSourceClick) else JcefUnavailableView()

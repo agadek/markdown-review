@@ -12,9 +12,11 @@ import com.intellij.diff.requests.SimpleDiffRequest
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.actionSystem.AnAction
-import com.intellij.openapi.actionSystem.DataProvider
+import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ToggleAction
 import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.testFramework.PlatformTestUtil
@@ -293,8 +295,14 @@ class RenderedDiffViewerTest : BasePlatformTestCase() {
         assertFalse(viewer.isReviewWindow())
         assertEquals(listOf("Go to Source", "Open in Text Diff Here"), names(viewer.blockMenuActions(1, LineRange(2, 4))))
 
-        // The GitHub plugin publishes its pull request view model through the window's data provider.
-        context.putUserData(DiffUserDataKeys.DATA_PROVIDER, DataProvider { id -> if (id == "GitHub.PullRequest.Diff.ViewModel") Any() else null })
+        // A GitHub pull request window lists the plugin's Submit Review action among its context actions.
+        val submit = object : DumbAwareAction("Submit Review") {
+            override fun actionPerformed(e: AnActionEvent) = Unit
+        }
+        val manager = ActionManager.getInstance()
+        manager.registerAction("Github.PullRequest.Review.Submit", submit)
+        Disposer.register(testRootDisposable, Disposable { manager.unregisterAction("Github.PullRequest.Review.Submit") })
+        context.putUserData(DiffUserDataKeys.CONTEXT_ACTIONS, listOf<AnAction>(submit))
         assertTrue(viewer.isReviewWindow())
         assertEquals(
             listOf("Add Review Comment...", "Go to Source", "Open in Text Diff Here"),

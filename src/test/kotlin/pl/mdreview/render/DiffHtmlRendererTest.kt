@@ -249,6 +249,31 @@ class DiffHtmlRendererTest {
     }
 
     @Test
+    fun `inline code keeps a command on one line and breaks long code only at spaces and slashes`() {
+        val html = render("Run `kubectl apply -f k8s/` now.\n", "Run `kubectl apply -f k8s/` now.\n")
+        assertContains(html, "<code class=\"mdr-code-nowrap\">kubectl apply -f k8s/</code>")
+        val long = render("Push `docker push registry.example.com/service:latest --all-tags`.\n", "x\n")
+        assertContains(
+            long,
+            "<code>docker push registry.example.com/<wbr>service:latest <span class=\"mdr-nowrap\">--all-tags</span></code>",
+        )
+        // A hyphenated word keeps its word mark inside the unbreakable span.
+        val marked = render(
+            "Push `docker push registry.example.com/service:latest --all-tags`.\n",
+            "Push `docker push registry.example.com/service:latest --all-images`.\n",
+        )
+        assertContains(marked, "<span class=\"mdr-nowrap\">--all-<del class=\"mdr-del\">tags</del></span>")
+        // A long hyphenated path is not one unbreakable word: it still breaks after its slashes.
+        val path = render("See `https://example.com/my-org/my-very-long-repository-name/blob/main/a-file.kt`.\n", "x\n")
+        assertContains(path, "my-org/<wbr>my-very-long-repository-name/<wbr>blob")
+        // In the merged view the removed words count too: short new code next to a long old one may wrap.
+        val merged = DiffHtmlRenderer(RenderOptions(mode = ViewMode.MERGED)).renderBody(
+            engine.diff("Run `make release-candidate-build-all-targets` now.\n", "Run `make all` now.\n"),
+        )
+        assertFalse(merged.contains("mdr-code-nowrap"), merged)
+    }
+
+    @Test
     fun `changed footnote reference is marked`() {
         val html = render("A[^a].\n\n[^a]: x\n\n[^b]: y\n", "A[^b].\n\n[^a]: x\n\n[^b]: y\n")
         assertContains(html, "<a href=\"#mdr-fn-left-a\"><del class=\"mdr-del\">a</del></a>")

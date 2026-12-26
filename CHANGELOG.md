@@ -26,6 +26,9 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 
 ### Changed
 
+- **Commands stay on one line:** inline code of up to 30 characters, such as `kubectl apply -f k8s/`, no longer splits
+  after a hyphen in a narrow pane; it moves to the next line as a whole. Longer inline code breaks only at spaces and
+  after slashes.
 - **Gap labels read in every theme:** the "Added on the right →" and "← Removed on the left" labels in striped gaps
   are now a solid pill, outlined and lettered in the change's color, instead of thin grey text over the stripes.
 - **Alerts no longer look like changes:** GitHub alerts (`> [!NOTE]`) and AsciiDoc admonitions are drawn as one tinted,

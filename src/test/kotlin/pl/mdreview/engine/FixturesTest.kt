@@ -644,7 +644,7 @@ class FixturesTest {
         assertContains(d.changes[0].right!!.plainText, "welcome \ud83d\ude04.")
         assertContains(d.changes[1].right!!.plainText, ":still_not_an_emoji: and 10:30:00")
         assertEquals("Status \ud83d\ude80", d.blocks[0].right!!.plainText)
-        assertContains(html("36-emoji"), "<code>:smile:</code>")
+        assertContains(html("36-emoji"), "<code class=\"mdr-code-nowrap\">:smile:</code>")
     }
 
     @Test
@@ -695,7 +695,7 @@ class FixturesTest {
             // A changed block formula has the same toggle to its source diff as a changed diagram.
             assertContains(html, "<details class=\"mdr-math-source\"><summary>Show source changes</summary>", message = mode.name)
             // Code spans keep their dollar signs as code.
-            assertContains(html, "<code>\$x\$</code>", message = mode.name)
+            assertContains(html, "<code class=\"mdr-code-nowrap\">\$x\$</code>", message = mode.name)
         }
         val sideBySide = html("40-math")
         // Two inline formulas on each side of the circle paragraph, one in the added paragraph.
@@ -724,7 +724,7 @@ class FixturesTest {
         for (mode in ViewMode.entries) {
             val html = html("41-wiki-links", mode)
             assertContains(html, "<a rel=\"nofollow\" href=\"Getting%20Started\">Getting Started</a>", message = mode.name)
-            assertContains(html, "<code>[[code]]</code>", message = mode.name)
+            assertContains(html, "<code class=\"mdr-code-nowrap\">[[code]]</code>", message = mode.name)
             assertFalse(html.contains("href=\"code\"") || html.contains("href=\"escaped\"") || html.contains("href=\"diagram.png\""), mode.name)
             assertFalse(html.contains("href=\"TOC\""), mode.name)
         }

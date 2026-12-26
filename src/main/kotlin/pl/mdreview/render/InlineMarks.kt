@@ -187,13 +187,54 @@ internal class MarkedTextNodeRenderer(
         when (node) {
             is Text -> html.raw(writer.write(offsets[node] ?: return html.text(node.literal), node.literal))
             is Code -> {
-                html.raw("<code>")
                 val offset = offsets[node]
-                if (offset == null) html.text(node.literal) else html.raw(writer.write(offset, node.literal))
-                html.raw("</code>")
+                val inner = if (offset == null) DiffHtmlRenderer.escape(node.literal) else writer.write(offset, node.literal)
+                html.raw(inlineCode(inner))
             }
         }
     }
+}
+
+/** Inline code up to this many visible characters never wraps: a short command moves to the next line as a whole. */
+internal const val SHORT_CODE = 30
+
+/**
+ * `<code>` around [html], the code as rendered with its word marks (in the merged view also the removed words).
+ * Short code gets `mdr-code-nowrap`. Longer code may wrap, but not inside a short word with a hyphen (`-f`,
+ * `--all-tags`), which is kept whole in a `span.mdr-nowrap`, marks included; other words get a `<wbr>` after each inner
+ * `/`, so a long path breaks there.
+ */
+internal fun inlineCode(html: String): String {
+    if (visibleLength(html) <= SHORT_CODE) return "<code class=\"mdr-code-nowrap\">$html</code>"
+    val wrapped = WORD.replace(html) { match ->
+        val word = match.value
+        if (visibleLength(word) <= SHORT_CODE && '-' in TAG.replace(word, "") && balanced(word)) {
+            "<span class=\"mdr-nowrap\">$word</span>"
+        } else {
+            TEXT_SLASH.replace(word, "/<wbr>")
+        }
+    }
+    return "<code>$wrapped</code>"
+}
+
+private val TAG = Regex("<[^>]*>")
+/** A word with the marks inside or around it: a run of tags and non-space characters. */
+private val WORD = Regex("(?:<[^>]*>|[^\\s<])+")
+/** A slash in text (not in a tag) with more of the word after it. */
+private val TEXT_SLASH = Regex("/(?=[^\\s<>])(?![^<]*>)")
+private val ENTITY = Regex("&[#a-zA-Z0-9]+;")
+
+private fun visibleLength(html: String): Int = ENTITY.replace(TAG.replace(html, ""), "x").length
+
+/** Every mark opened in [html] closes inside it, so a span around it nests properly (marks are flat `del`/`ins` pairs). */
+private fun balanced(html: String): Boolean {
+    var depth = 0
+    for (tag in TAG.findAll(html)) {
+        val t = tag.value
+        if (t.startsWith("</")) depth-- else depth++
+        if (depth < 0) return false
+    }
+    return depth == 0
 }
 
 /**

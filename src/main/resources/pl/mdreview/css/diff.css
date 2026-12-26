@@ -155,6 +155,11 @@ html, body {
   border-radius: 4px;
 }
 .mdr-root code { padding: 0.1em 0.35em; }
+/*
+ * Inline code does not split a command across lines: short code (.mdr-code-nowrap) moves to the next line as a whole,
+ * and longer code breaks only at spaces and after slashes, never inside a word like "-f" (span.mdr-nowrap).
+ */
+.mdr-root code.mdr-code-nowrap, .mdr-root code .mdr-nowrap { white-space: nowrap; }
 .mdr-root pre { padding: 0.6em 0.8em; overflow-x: auto; line-height: 1.45; }
 .mdr-root pre code { padding: 0; background: none; }
 .mdr-root table { border-collapse: collapse; }

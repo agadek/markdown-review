@@ -29,8 +29,22 @@ class DiffHtmlRendererTest {
         val html = render("# A\n\ntext\n", "# A\n\nnew\n\ntext\n")
         assertEquals(3, rows(html))
         assertContains(html, "<div class=\"mdr-row blk-added\" data-idx=\"1\" data-block-id=\"b1\">")
-        assertContains(html, "<div class=\"mdr-side mdr-left\" data-side=\"left\"><div class=\"mdr-placeholder\"></div></div>")
+        assertContains(html, "<div class=\"mdr-side mdr-left\" data-side=\"left\"><div class=\"mdr-placeholder\"><span class=\"mdr-placeholder-label\">Added on the right \u2192</span></div></div>")
         assertContains(html, "<div class=\"mdr-side mdr-right\" data-side=\"right\" data-line=\"2\"><div class=\"mdr-block mdr-added\">")
+    }
+
+    @Test
+    fun `the first gap of a run of added or removed rows says where the block went`() {
+        val html = render("# A\n\nold one\n\nold two\n\ntext\n", "# A\n\ntext\n\nnew one\n\nnew two\n")
+        val added = "<div class=\"mdr-placeholder\"><span class=\"mdr-placeholder-label\">Added on the right \u2192</span></div>"
+        val removed = "<div class=\"mdr-placeholder\"><span class=\"mdr-placeholder-label\">\u2190 Removed on the left</span></div>"
+        assertEquals(1, Regex(Regex.escape(added)).findAll(html).count(), html)
+        assertEquals(1, Regex(Regex.escape(removed)).findAll(html).count(), html)
+        // The second row of each run keeps a plain gap.
+        assertEquals(2, Regex(Regex.escape("<div class=\"mdr-placeholder\"></div>")).findAll(html).count(), html)
+        // The merged view has no gaps to label.
+        val merged = render("a\n", "a\n\nb\n", RenderOptions(mode = ViewMode.MERGED))
+        assertFalse("mdr-placeholder" in merged)
     }
 
     @Test
@@ -158,6 +172,16 @@ class DiffHtmlRendererTest {
         val html = render("costs 10 EUR", "costs ~~10 EUR~~ 12 EUR")
         assertContains(html, "<del>10 EUR</del><ins class=\"mdr-ins\"> 12 EUR</ins>")
         assertContains(DiffHtmlRenderer().css(), "del:not(.mdr-del)")
+    }
+
+    @Test
+    fun `long code lines wrap instead of scrolling one line at a time`() {
+        val css = DiffHtmlRenderer().css()
+        val rule = Regex("""(?m)^\.mdr-codeline > pre \{ overflow-x: visible;[^}]*}""").find(css)?.value.orEmpty()
+        assertContains(rule, "white-space: pre-wrap;")
+        assertContains(rule, "overflow-wrap: anywhere;")
+        // Continuation lines are indented, so a wrapped line does not read as two lines.
+        assertContains(css, ".mdr-codeline > pre .mdr-line { padding-left: calc(0.8em + 2ch); text-indent: -2ch; }")
     }
 
     @Test
@@ -823,7 +847,7 @@ class DiffHtmlRendererTest {
             AsciiDocTestData.paragraph("Added inside.", containers = listOf(example), line = 2),
         )
         val html = renderAdoc(left, right)
-        assertContains(html, "<div class=\"mdr-side mdr-left\" data-side=\"left\"><div class=\"mdr-placeholder\"></div></div>")
+        assertContains(html, "<div class=\"mdr-side mdr-left\" data-side=\"left\"><div class=\"mdr-placeholder\"><span class=\"mdr-placeholder-label\">Added on the right \u2192</span></div></div>")
         assertContains(html, "<div class=\"mdr-side mdr-right\" data-side=\"right\" data-line=\"2\"><div class=\"mdr-container mdr-container-example mdr-container-first mdr-container-last\">")
     }
 

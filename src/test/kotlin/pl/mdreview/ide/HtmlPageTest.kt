@@ -222,7 +222,7 @@ class HtmlPageTest : BasePlatformTestCase() {
         assertTrue(legend.contains(HtmlPage.jsString("Not on this side")))
         // The double-click hint only where a double-click edits.
         assertFalse(legend.contains(quoted("Double-click a block to edit it")))
-        val editable = HtmlPage.build(diff, "void 0", 0, BlockActions(revert = false, apply = false, stamp = "s", editRight = true), legend = true)
+        val editable = HtmlPage.build(diff, "void 0", 0, actions = BlockActions(revert = false, apply = false, stamp = "s", editRight = true), legend = true)
         assertTrue(editable.contains(quoted("Double-click a block to edit it")))
     }
 

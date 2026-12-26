@@ -103,6 +103,15 @@ class LayoutTest {
         }
     }
 
+    @Test
+    fun `an alert has no left bar that could pass for a change bar`() {
+        for (mode in ViewMode.entries) {
+            val m = measure(mode)
+            assertEquals("1px", m["alert.borderLeft"], "$mode: $m")
+            assertEquals("1px", m["alert.borderRight"], "$mode: $m")
+        }
+    }
+
     private companion object {
         /** One Chrome run per page: JUnit makes a new instance for every test, so the results live here. */
         val measured = mutableMapOf<Pair<ViewMode, Theme>, Map<String, String>>()
@@ -156,6 +165,12 @@ class LayoutTest {
                 var ls = getComputedStyle(label), a = lum(ls.color), b = lum(ls.backgroundColor);
                 out.push('gap.contrast=' + (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05));
                 out.push('gap.border=' + ls.borderTopStyle);
+              }
+              var alert = blocks('.mdr-block.mdr-alert-title')[0];
+              if (alert) {
+                var as = getComputedStyle(alert.closest('blockquote.mdr-alert'));
+                out.push('alert.borderLeft=' + as.borderLeftWidth);
+                out.push('alert.borderRight=' + as.borderRightWidth);
               }
               var pre = document.createElement('pre');
               pre.id = 'mdr-layout';

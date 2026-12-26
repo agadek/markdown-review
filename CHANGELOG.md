@@ -28,6 +28,9 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 
 - **Gap labels read in every theme:** the "Added on the right →" and "← Removed on the left" labels in striped gaps
   are now a solid pill, outlined and lettered in the change's color, instead of thin grey text over the stripes.
+- **Alerts no longer look like changes:** GitHub alerts (`> [!NOTE]`) and AsciiDoc admonitions are drawn as one tinted,
+  rounded box instead of with a colored left bar, so a Note's blue bar can't be mistaken for the bar of a modified
+  block.
 - **Changes no longer rely on color alone:** removed words are struck through and added words underlined in both
   views, and each changed block's bar carries a glyph: `+` added, `−` removed, `~` modified, `⇅` moved. The change type
   stays readable with red-green color blindness and in grayscale exports.

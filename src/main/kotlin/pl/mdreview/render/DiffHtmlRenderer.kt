@@ -236,14 +236,16 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
                     .append("\" data-line=\"").append(content.source.startLine).append("\"").append(direction(content)).append(">")
                 val note = if (block.status == DiffStatus.MODIFIED) changeNote(block, links) else null
                 val contentLinks = if (side == "right") links else LinkChanges.Result.NONE
+                val rowBounds = if (index == null) ContainerBounds.NONE else bounds.merged[index]
                 sb.append(
                     frame(
                         quote(
                             renderBlock(content, block.status, marks, side, note, contentLinks.nodeLinks(side), contentLinks.htmlLinks(side)),
                             content.context,
+                            rowBounds,
                         ),
                         content,
-                        if (index == null) ContainerBounds.NONE else bounds.merged[index],
+                        rowBounds,
                     ),
                 )
                 sb.append(moveNote)
@@ -294,7 +296,7 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
                     renderBlock(left, DiffStatus.REMOVED, side = "left") + "</div>" +
                     caption(options.labels.after) + renderBlock(right, DiffStatus.ADDED)
                 "<div class=\"mdr-item blk-$status $prefix-row\"$idx data-side=\"right\" data-line=\"${right.source.startLine}\">" +
-                    source + "<div class=\"$prefix-pair\">" + quote(drawings, right.context) + "</div></div>\n"
+                    source + "<div class=\"$prefix-pair\">" + quote(drawings, right.context, ContainerBounds.NONE) + "</div></div>\n"
             }
         }
     }
@@ -344,16 +346,20 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
             return "$open><div class=\"mdr-placeholder\">$label</div></div>"
         }
         val inner = renderBlock(content, status, marks, side, note, links.nodeLinks(side), links.htmlLinks(side))
-        return "$open data-line=\"${content.source.startLine}\"${direction(content)}>" + caption + frame(quote(inner, content.context), content, bounds) + after + "</div>"
+        return "$open data-line=\"${content.source.startLine}\"${direction(content)}>" + caption + frame(quote(inner, content.context, bounds), content, bounds) + after + "</div>"
     }
 
-    /** Wraps a block in its quotes; inside a GitHub alert the outermost quote carries the alert's classes. */
-    private fun quote(html: String, ctx: BlockContext): String {
+    /**
+     * Wraps a block in its quotes; inside a GitHub alert the outermost quote carries the alert's classes, and on the
+     * alert's first and last row on this side `mdr-alert-first` / `mdr-alert-last`, which close its box.
+     */
+    private fun quote(html: String, ctx: BlockContext, bounds: ContainerBounds): String {
         val depth = ctx.quoteDepth
         if (depth == 0) return html
         val outer = if (ctx.alert != null && ctx.containers.none { it.kind == ADMONITION }) {
             val type = ctx.alert.lowercase()
-            "<blockquote class=\"mdr-alert mdr-alert-${escape(type)}\">"
+            val ends = (if (bounds.alertFirst) " mdr-alert-first" else "") + (if (bounds.alertLast) " mdr-alert-last" else "")
+            "<blockquote class=\"mdr-alert mdr-alert-${escape(type)}$ends\">"
         } else "<blockquote>"
         return outer + "<blockquote>".repeat(depth - 1) + html + "</blockquote>".repeat(depth)
     }
@@ -426,7 +432,8 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
 
     /**
      * First/last container flags per block on one side, comparing with the adjacent rows. A row without content on
-     * that side (a placeholder) ends the frame: a box that disappears for a row starts again below it.
+     * that side (a placeholder) ends the frame: a box that disappears for a row starts again below it. A GitHub alert
+     * starts at its title row and ends before a row outside it or the next alert's title.
      */
     private fun sideBounds(blocks: List<DiffBlock>, content: (DiffBlock) -> Block?): List<ContainerBounds> {
         val previous = List<List<Container>?>(blocks.size) { i ->
@@ -439,6 +446,8 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
             val block = content(blocks[i]) ?: return@map ContainerBounds.NONE
             val containers = block.context.containers
             val previousBlock = if (i == 0) null else content(blocks[i - 1])
+            val nextBlock = if (i == blocks.size - 1) null else content(blocks[i + 1])
+            val alert = block.context.alert != null
             ContainerBounds(
                 BooleanArray(containers.size) { depth -> previous[i]?.getOrNull(depth) != containers[depth] },
                 BooleanArray(containers.size) { depth -> next[i]?.getOrNull(depth) != containers[depth] },
@@ -446,6 +455,8 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
                     previousBlock?.kind == BlockKind.BLOCK_TITLE &&
                         containers[depth].title?.let { HtmlFragment.visibleText(it).trim() } == previousBlock.plainText.trim()
                 },
+                alertFirst = alert && (block.kind == BlockKind.ALERT || previousBlock?.context?.alert != block.context.alert),
+                alertLast = alert && (nextBlock?.context?.alert != block.context.alert || nextBlock.kind == BlockKind.ALERT),
             )
         }
     }
@@ -455,6 +466,9 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
         val last: BooleanArray,
         /** The previous row is a BLOCK_TITLE with this container's title, so the frame does not draw it again. */
         val suppressedTitle: BooleanArray = BooleanArray(0),
+        /** First / last row of a GitHub alert on this side. */
+        val alertFirst: Boolean = false,
+        val alertLast: Boolean = false,
     ) {
         fun isFirst(depth: Int): Boolean = depth < first.size && first[depth]
         fun isLast(depth: Int): Boolean = depth < last.size && last[depth]

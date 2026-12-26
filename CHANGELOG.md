@@ -54,8 +54,8 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
   "Note → Warning" pill after the new title instead of a second line under it. Alert titles also get GitHub's type
   icons.
 - **Changed diagrams show what changed:** in a changed Mermaid diagram, nodes, edges, actors and messages that were
-  added, removed or relabelled are outlined in green, red (dashed) or blue, a line above the diagram counts them, and
-  the two drawings are captioned "Before" and "After".
+  added, removed or relabelled are outlined in green, red (dashed) or blue, a band across both drawings counts them
+  with "Show source changes" at its right end, and the two drawings are captioned "Before" and "After".
 
 ### Fixed
 

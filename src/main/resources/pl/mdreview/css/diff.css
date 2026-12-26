@@ -439,7 +439,7 @@ img.mdr-img-missing { min-width: 4em; min-height: 2em; background: var(--mdr-cod
   white-space: pre-wrap;
 }
 .mdr-sbs .mdr-mermaid-row > details.mdr-mermaid-source { grid-column: 1 / -1; }
-details.mdr-mermaid-source > summary {
+details.mdr-mermaid-source > summary, .mdr-diagram-toggle {
   margin: 2px 0;
   cursor: pointer;
   color: var(--mdr-link);
@@ -462,12 +462,25 @@ details.mdr-mermaid-source > summary {
   letter-spacing: 0.06em; text-transform: uppercase;
 }
 .mdr-sbs .mdr-mermaid-row > .mdr-diagram-summary { grid-column: 1 / -1; }
+/*
+ * The summary is one band across both drawings. The page script moves "Show source changes" into it, at its right
+ * end (.mdr-diagram-toggle, which opens the row's details), and hides the details' own summary (.mdr-mermaid-banded).
+ */
 .mdr-diagram-summary {
-  display: flex; flex-wrap: wrap; gap: 0.3em 0.9em;
-  margin: 2px 0;
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3em 0.9em;
+  margin: 4px 0;
+  padding: 0.3em 0.8em;
+  border-radius: 6px;
+  background: var(--mdr-code-bg);
   font-size: 0.85em;
   color: var(--mdr-muted);
 }
+.mdr-mermaid-banded > details.mdr-mermaid-source > summary { display: none; }
+.mdr-diagram-toggle { margin-block: 0; padding: 0; border: 0; background: none; font: inherit; }
+.mdr-sbs .mdr-diagram-toggle { margin-inline-start: auto; }
+.mdr-diagram-toggle::after { content: " \25B8"; }
+.mdr-diagram-toggle[aria-expanded="true"]::after { content: " \25BE"; }
+/* In the merged view it stays after the counts, clear of the revert and apply buttons in the row's top-right corner. */
 .mdr-diagram-summary > [class^="mdr-diagram-summary-"] { font-weight: 600; }
 .mdr-diagram-summary-added   { color: var(--mdr-added-marker); }
 .mdr-diagram-summary-removed { color: var(--mdr-removed-marker); }

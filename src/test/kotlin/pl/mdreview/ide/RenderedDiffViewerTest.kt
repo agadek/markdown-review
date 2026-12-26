@@ -1,6 +1,7 @@
 package pl.mdreview.ide
 
 import com.intellij.diff.DiffContentFactory
+import com.intellij.diff.DiffContext
 import com.intellij.diff.DiffContextEx
 import com.intellij.diff.util.DiffUserDataKeys
 import com.intellij.diff.util.Side
@@ -68,9 +69,14 @@ class RenderedDiffViewerTest : BasePlatformTestCase() {
     private class RecordingView : RenderedDiffView {
         val shown = mutableListOf<RenderedDiff>()
         val visited = mutableListOf<Int>()
+        var actions: BlockActions? = null
         override val component: JComponent = JPanel()
         override fun show(diff: RenderedDiff) {
             shown += diff
+        }
+        override fun show(diff: RenderedDiff, actions: BlockActions) {
+            this.actions = actions
+            show(diff)
         }
         override fun refreshTheme() = Unit
         override fun goTo(blockIdx: Int) {
@@ -90,9 +96,13 @@ class RenderedDiffViewerTest : BasePlatformTestCase() {
     private fun content(name: String, text: String) =
         DiffContentFactory.getInstance().create(project, myFixture.addFileToProject(name, text).virtualFile) as DocumentContent
 
-    private fun open(request: SimpleDiffRequest, mode: ViewMode): Pair<RenderedDiffViewer, RecordingView> {
+    private fun open(
+        request: SimpleDiffRequest,
+        mode: ViewMode,
+        context: DiffContext = TestDiffContext(project),
+    ): Pair<RenderedDiffViewer, RecordingView> {
         val view = RecordingView()
-        val viewer = RenderedDiffViewer(TestDiffContext(project), request, mode) { _, _ -> view }
+        val viewer = RenderedDiffViewer(context, request, mode) { _, _ -> view }
         Disposer.register(testRootDisposable, Disposable { viewer.dispose() })
         viewer.init()
         return viewer to view
@@ -216,7 +226,8 @@ class RenderedDiffViewerTest : BasePlatformTestCase() {
 
     fun `test a narrow side-by-side window shows the merged view until the user keeps side by side`() {
         val request = SimpleDiffRequest("test", content("n1.md", "old text\n"), content("n2.md", "new text\n"), "old", "new")
-        val (viewer, view) = open(request, ViewMode.SIDE_BY_SIDE)
+        val context = TestDiffContext(project)
+        val (viewer, view) = open(request, ViewMode.SIDE_BY_SIDE, context)
         waitFor { view.shown.isNotEmpty() }
         assertTrue(view.shown.last().bodyHtml.contains("mdr-sbs"))
         assertFalse(viewer.narrowBanner.isVisible)
@@ -237,6 +248,31 @@ class RenderedDiffViewerTest : BasePlatformTestCase() {
         waitFor { view.shown.size >= 3 }
         assertTrue(view.shown.last().bodyHtml.contains("mdr-sbs"))
         assertFalse(viewer.narrowBanner.isVisible)
+
+        // The choice holds for the next file the same window shows.
+        val next = SimpleDiffRequest("test", content("n3.md", "a\n"), content("n4.md", "b\n"), "old", "new")
+        val (nextViewer, nextView) = open(next, ViewMode.SIDE_BY_SIDE, context)
+        nextViewer.resize(RenderedDiffViewer.NARROW_WIDTH - 100)
+        waitFor { nextView.shown.isNotEmpty() }
+        assertEquals(ViewMode.SIDE_BY_SIDE, nextViewer.shownMode)
+        assertTrue(nextView.shown.last().bodyHtml.contains("mdr-sbs"))
+    }
+
+    fun `test a click on the side-by-side page still works once the narrowed window shows the merged view`() {
+        val left = content("c1.md", "old text\n")
+        val request = SimpleDiffRequest("test", left, content("c2.md", "new text\n"), "old", "new")
+        val (viewer, view) = open(request, ViewMode.SIDE_BY_SIDE)
+        waitFor { view.shown.isNotEmpty() }
+        val sideBySide = view.actions!!
+        assertTrue(sideBySide.apply)
+        viewer.resize(RenderedDiffViewer.NARROW_WIDTH - 100)
+        waitFor { view.shown.size >= 2 }
+        assertFalse(view.actions!!.apply)
+
+        // The page on screen is still side by side, for example while a block editor holds the new one back.
+        val idx = view.shown.last().changes.single().idx
+        assertTrue(viewer.performBlockAction(BlockActionRequest(BlockAction.APPLY, idx, sideBySide.stamp)))
+        assertEquals("new text\n", left.document.text)
     }
 
     fun `test a wide window goes back to side by side`() {

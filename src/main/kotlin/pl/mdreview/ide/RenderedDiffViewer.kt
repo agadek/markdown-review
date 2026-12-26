@@ -46,6 +46,7 @@ import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.DumbAwareToggleAction
 import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vcs.ProjectLevelVcsManager
 import com.intellij.openapi.vfs.VirtualFile
@@ -115,8 +116,13 @@ class RenderedDiffViewer(
         ApplicationManager.getApplication().invokeLater({ navigateToSource(side, line) }, ModalityState.any())
     }
 
-    /** Set by the narrow-window banner's link: this window stays side by side at any width. */
-    private var keepSideBySide = false
+    /**
+     * Set by the narrow-window banner's link: this diff window stays side by side at any width. Kept on the window's
+     * context, so it holds for the next file the window shows too.
+     */
+    private var keepSideBySide: Boolean
+        get() = context.getUserData(KEEP_SIDE_BY_SIDE) == true
+        set(value) = context.putUserData(KEEP_SIDE_BY_SIDE, value)
 
     /** Shown above the page while a side-by-side window is too narrow and shows the merged view instead. */
     internal val narrowBanner = EditorNotificationPanel(EditorNotificationPanel.Status.Info).apply {
@@ -292,7 +298,7 @@ class RenderedDiffViewer(
         val currentIdx = changes.getOrNull(currentChange)?.idx
         changes = diff.changes
         currentChange = if (currentIdx == null) -1 else changes.indexOfFirst { it.idx == currentIdx }
-        browserPanel.show(diff, blockActions(stamp, shown))
+        browserPanel.show(diff, blockActions(result.pageStamp, shown))
         updateStatus()
         // The window was laid out, or resized, while this page rendered: draw it again in the view that fits now.
         if (shownMode != shown) scheduleRender(0)
@@ -302,8 +308,8 @@ class RenderedDiffViewer(
     private fun stamp(): String = documents.joinToString(":") { (it?.modificationStamp ?: -1).toString() }
 
     /**
-     * The block buttons and source editing for a page rendered at [stamp]: only for sides that can be edited.
-     * The merged view, [shown], shows the right side, apart from removed blocks, so only the right side is edited there.
+     * The block buttons and source editing for the page [stamp] names, drawn in [shown]: only for sides that can be
+     * edited. The merged view shows the right side, apart from removed blocks, so only the right side is edited there.
      */
     private fun blockActions(stamp: String, shown: ViewMode): BlockActions {
         val editLeft = shown == ViewMode.SIDE_BY_SIDE && canEdit(0)
@@ -330,12 +336,15 @@ class RenderedDiffViewer(
      * edited source, as one undoable command. Refused, with a re-render, when a document changed after the page was rendered. Returns whether it edited.
      */
     internal fun performBlockAction(request: BlockActionRequest): Boolean {
-        val (diff, stamp, _, shown) = rendered ?: return false
-        if (request.stamp != stamp || stamp() != stamp) {
+        val shown = rendered ?: return false
+        // The page may be the other view of the same documents, still on screen after a resize: check against it.
+        val view = shown.viewOf(request.stamp)
+        if (view == null || stamp() != shown.stamp) {
             scheduleRender(0)
             return false
         }
-        if (!blockActions(stamp, shown).allows(request.action)) return false
+        val diff = shown.diff
+        if (!blockActions(request.stamp, view).allows(request.action)) return false
         val block = diff.blocks.getOrNull(request.idx) ?: return false
         request.action.editSide?.let { side -> return saveSource(block, side, request.source ?: return false) }
         val region = block.edit ?: return false
@@ -373,7 +382,7 @@ class RenderedDiffViewer(
      */
     internal fun blockSource(side: String, idx: Int, stamp: String): String? {
         val shown = rendered ?: return null
-        if (shown.stamp != stamp) return null
+        if (shown.viewOf(stamp) == null) return null
         val target = sideIndex(side)
         val block = shown.diff.blocks.getOrNull(idx) ?: return null
         val range = block.lines(target) ?: return null
@@ -521,7 +530,7 @@ class RenderedDiffViewer(
      */
     private fun showBlockMenu(side: String, idx: Int, stamp: String, at: Point) {
         val shown = rendered ?: return
-        if (shown.stamp != stamp) return
+        if (shown.viewOf(stamp) == null) return
         val block = shown.diff.blocks.getOrNull(idx) ?: return
         val target = sideIndex(side)
         val range = block.lines(target) ?: return
@@ -655,7 +664,17 @@ class RenderedDiffViewer(
      * A diff on screen, the documents' stamps it was computed from, their texts, `\n`-separated, per side, and the
      * view it was drawn in.
      */
-    private data class Rendered(val diff: RenderedDiff, val stamp: String, val texts: List<String?>, val mode: ViewMode)
+    private data class Rendered(val diff: RenderedDiff, val stamp: String, val texts: List<String?>, val mode: ViewMode) {
+        /** What the page sends back with each click: the documents' [stamp] and the view, which allows other buttons. */
+        val pageStamp: String get() = "${mode.name}:$stamp"
+
+        /**
+         * The view of the page [pageStamp] names, when it shows these documents; `null` for an older page. Its blocks
+         * are this diff's blocks in either view.
+         */
+        fun viewOf(pageStamp: String): ViewMode? =
+            ViewMode.entries.firstOrNull { pageStamp == "${it.name}:$stamp" }
+    }
 
     /** What a render produced: a page, nothing because a side is too large, or the renderer's failure. */
     private sealed interface RenderResult {
@@ -688,6 +707,9 @@ class RenderedDiffViewer(
 
         /** Below this width, in unscaled pixels, a side-by-side window shows the merged view (two columns get cramped). */
         internal const val NARROW_WIDTH = 800
+
+        /** Set on a diff window's context once the user keeps it side by side although it is narrow. */
+        private val KEEP_SIDE_BY_SIDE = Key.create<Boolean>("markdown.review.keep.side.by.side")
 
         /**
          * Actions that only a pull request diff window puts among its context actions: the GitHub plugin's

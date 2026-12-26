@@ -27,6 +27,8 @@ object HtmlPage {
      * @param actions block buttons to add to every block with an edit region (FR-12).
      * @param renderMath draw formulas with the bundled KaTeX (P2.8); off, they stay monospace source.
      * @param userCss the custom stylesheet ([UserStylesheet]), applied after every other style (P3.6).
+     * @param restoreOffset how far, in CSS pixels, the page was scrolled past the top of block [restoreIdx].
+     * @param currentIdx the block that change navigation marked current on the page this one replaces, or -1.
      * @param legend show the legend of change markers and block gestures above the diff, until dismissed.
      */
     fun build(
@@ -37,6 +39,8 @@ object HtmlPage {
         actions: BlockActions = BlockActions.NONE,
         renderMath: Boolean = true,
         userCss: String? = null,
+        restoreOffset: Int = 0,
+        currentIdx: Int = -1,
         legend: Boolean = false,
     ): String {
         val nonce = UUID.randomUUID().toString().replace("-", "")
@@ -56,7 +60,8 @@ object HtmlPage {
             <script nonce="$nonce">
             window.mdrSend = function(msg) { $queryJs };
             $BRIDGE_JS
-            mdr.restore($restoreIdx);
+            mdr.restore($restoreIdx, $restoreOffset);
+            mdr.markCurrent($currentIdx);
             mdr.setStamp(${jsString(actions.stamp)});
             ${overviewJs()}
             ${hintsJs(actions, legend)}
@@ -413,8 +418,8 @@ object HtmlPage {
 
     /**
      * Messages to Kotlin are `action|arg|arg` strings:
-     * `scroll|<idx>` topmost visible block, `source|<side>|<line>` Ctrl/Cmd+click on a block,
-     * `link|<href>` external link click, `edit|<revert|apply>|<idx>|<stamp>` a block button click,
+     * `scroll|<idx>|<offset>` topmost visible block and how many CSS pixels of it are scrolled past the top,
+     * `source|<side>|<line>` Ctrl/Cmd+click on a block, `link|<href>` external link click, `edit|<revert|apply>|<idx>|<stamp>` a block button click,
      * `open|<side>|<idx>|<stamp>` a double-click that asks for a block's source (answered with `mdr.openEditor`),
      * `edit|edit-<side>|<idx>|<stamp>|<markdown>` saving the editor, `closed` the editor closed without saving,
      * `menu|<side>|<idx>|<stamp>|<x>|<y>` a right-click on a block, at the given point of the page,
@@ -429,14 +434,17 @@ object HtmlPage {
           function reveal(el) {
             for (var p = el.parentElement; p; p = p.parentElement) if (p.tagName === 'DETAILS') p.open = true;
           }
-          var scrollTimer = null;
+          var scrollTimer = null, restoreAt = null;
           window.addEventListener('scroll', function() {
             clearTimeout(scrollTimer);
             scrollTimer = setTimeout(function() {
               var blocks = document.querySelectorAll('[data-idx]');
               for (var i = 0; i < blocks.length; i++) {
                 var r = box(blocks[i]).getBoundingClientRect();
-                if (r.bottom > 0) { mdrSend('scroll|' + blocks[i].getAttribute('data-idx')); return; }
+                if (r.bottom > 0) {
+                  mdrSend('scroll|' + blocks[i].getAttribute('data-idx') + '|' + Math.max(0, Math.round(-r.top)));
+                  return;
+                }
               }
             }, 150);
           });
@@ -715,9 +723,20 @@ object HtmlPage {
               });
               mdrSend('export|' + '<!DOCTYPE html>\n' + doc.outerHTML);
             },
-            restore: function(idx) {
-              var el = idx > 0 ? block(idx) : null;
-              if (el) { reveal(el); box(el).scrollIntoView({block: 'start'}); }
+            // Called again after diagrams and formulas change row heights, with only the block: the offset stays.
+            restore: function(idx, offset) {
+              if (offset === undefined) offset = restoreAt && restoreAt[0] === idx ? restoreAt[1] : 0;
+              else restoreAt = [idx, offset];
+              var el = idx > 0 || offset > 0 ? block(idx) : null;
+              if (!el) return;
+              reveal(el);
+              box(el).scrollIntoView({block: 'start'});
+              if (offset > 0) window.scrollBy(0, offset);
+            },
+            // Keeps the change navigation outline across a re-render, without scrolling, while the block is a change.
+            markCurrent: function(idx) {
+              var el = idx >= 0 ? block(idx) : null;
+              if (el && /\bblk-(added|removed|modified)\b/.test(el.className)) el.classList.add('mdr-current');
             }
           };
         })();

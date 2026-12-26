@@ -246,8 +246,10 @@ class RenderedDiffViewer(
         rendered = result
         val (diff, stamp) = result
         root.showContent(browserPanel.component)
+        // The current change follows its block, as the page's outline does (mdr.markCurrent), not its position.
+        val currentIdx = changes.getOrNull(currentChange)?.idx
         changes = diff.changes
-        currentChange = currentChange.coerceAtMost(changes.size - 1)
+        currentChange = if (currentIdx == null) -1 else changes.indexOfFirst { it.idx == currentIdx }
         browserPanel.show(diff, blockActions(stamp))
         updateStatus()
     }

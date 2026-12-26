@@ -6,6 +6,12 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 
 ## [Unreleased]
 
+### Changed
+
+- **Labelled gaps in the side-by-side view:** the empty space opposite an added, removed or moved block is now striped
+  and outlined in that change's colour, and the first gap of a run says where the block went ("Added on the right →",
+  "← Removed on the left"), so a gap no longer looks like a rendering glitch.
+
 ## [1.5.0] - 2026-12-11
 
 ### Added

@@ -59,6 +59,10 @@ data class Labels(
     val movedFrom: (Boolean) -> String = { below -> if (below) "Moved here from below" else "Moved here from above" },
     /** Label on the old place of a moved block; true when the new place is further down. */
     val movedTo: (Boolean) -> String = { below -> if (below) "Moved down" else "Moved up" },
+    /** Label in the empty left cell of the first row of a run of added blocks. */
+    val addedOnRight: String = "Added on the right \u2192",
+    /** Label in the empty right cell of the first row of a run of removed blocks. */
+    val removedOnLeft: String = "\u2190 Removed on the left",
 )
 
 /**
@@ -206,12 +210,14 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
                     side(
                         "left", block.left, block.status, leftMarks(block), null, links, moveNote,
                         bounds = if (index == null) ContainerBounds.NONE else bounds.left[index],
+                        placeholderLabel = if (index != null && bounds.isRunStart(index) && moved.isEmpty()) options.labels.addedOnRight else null,
                     ),
                 )
                 sb.append(
                     side(
                         "right", block.right, block.status, rightMarks(block, withRemoved = false), changeNote(block, links), links, moveNote,
                         bounds = if (index == null) ContainerBounds.NONE else bounds.right[index],
+                        placeholderLabel = if (index != null && bounds.isRunStart(index) && moved.isEmpty()) options.labels.removedOnLeft else null,
                     ),
                 )
                 sb.append("</div>\n")
@@ -312,9 +318,14 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
         /** HTML after the block, inside the side, when the side has content. */
         after: String = "",
         bounds: ContainerBounds = ContainerBounds.NONE,
+        /** Text shown in the empty cell when the side has no content; `null` leaves the gap unlabelled. */
+        placeholderLabel: String? = null,
     ): String {
         val open = "<div class=\"mdr-side mdr-$side\" data-side=\"$side\""
-        if (content == null) return "$open><div class=\"mdr-placeholder\"></div></div>"
+        if (content == null) {
+            val label = placeholderLabel?.let { "<span class=\"mdr-placeholder-label\">${escape(it)}</span>" }.orEmpty()
+            return "$open><div class=\"mdr-placeholder\">$label</div></div>"
+        }
         val inner = renderBlock(content, status, marks, side, note, links.nodeLinks(side), links.htmlLinks(side))
         return "$open data-line=\"${content.source.startLine}\">" + frame(quote(inner, content.context), content, bounds) + after + "</div>"
     }
@@ -392,7 +403,8 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
                 else -> block.right
             }
         }
-        return RenderBounds(left, right, merged)
+        val runStart = BooleanArray(blocks.size) { i -> isRunStart(blocks, i) }
+        return RenderBounds(left, right, merged, runStart)
     }
 
     /**
@@ -436,11 +448,26 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
         }
     }
 
+    /**
+     * True for an added or removed block that is not a move and that does not follow a block of the same kind:
+     * the first row of a gap, which carries the gap's label. A long added section gets one label, not one per row.
+     */
+    private fun isRunStart(blocks: List<DiffBlock>, i: Int): Boolean {
+        fun plain(b: DiffBlock, status: DiffStatus) = b.status == status && b.movedFrom == null && b.movedTo == null
+        val status = blocks[i].status
+        if (status != DiffStatus.ADDED && status != DiffStatus.REMOVED) return false
+        if (!plain(blocks[i], status)) return false
+        return i == 0 || !plain(blocks[i - 1], status)
+    }
+
     private class RenderBounds(
         val left: List<ContainerBounds>,
         val right: List<ContainerBounds>,
         val merged: List<ContainerBounds>,
+        private val runStart: BooleanArray = BooleanArray(0),
     ) {
+        fun isRunStart(index: Int): Boolean = index < runStart.size && runStart[index]
+
         companion object {
             val NONE = RenderBounds(emptyList(), emptyList(), emptyList())
         }

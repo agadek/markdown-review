@@ -438,7 +438,7 @@ details.mdr-math-source > summary {
   border-left: 1px solid var(--mdr-border);
   border-right: 1px solid var(--mdr-border);
 }
-.mdr-container-sidebar { border-left: 3px solid var(--mdr-quote-border); }
+.mdr-container-sidebar { border-inline-start: 3px solid var(--mdr-quote-border); }
 .mdr-container-example.mdr-container-first,
 .mdr-container-sidebar.mdr-container-first {
   border-top: 1px solid var(--mdr-border);
@@ -455,28 +455,28 @@ details.mdr-math-source > summary {
 /* Quote and verse: the Markdown blockquote bar. */
 .mdr-container-quote,
 .mdr-container-verse {
-  padding-left: 0.9em;
-  border-left: 3px solid var(--mdr-quote-border);
+  padding-inline-start: 0.9em;
+  border-inline-start: 3px solid var(--mdr-quote-border);
   color: var(--mdr-muted);
 }
 .mdr-container-verse { font-style: italic; }
 
 /* Open blocks have no frame in AsciiDoc; a faint rail keeps the grouping visible. */
 .mdr-container-open {
-  padding-left: 0.8em;
-  border-left: 1px dashed var(--mdr-quote-border);
+  padding-inline-start: 0.8em;
+  border-inline-start: 1px dashed var(--mdr-quote-border);
 }
 
 /* Admonitions reuse GitHub alert colors; the type icon sits in a fixed gutter. */
 .mdr-container-admonition {
   position: relative;
-  padding-left: 1.9em;
-  border-left: 3px solid var(--mdr-alert, var(--mdr-border));
+  padding-inline-start: 1.9em;
+  border-inline-start: 3px solid var(--mdr-alert, var(--mdr-border));
 }
 .mdr-container-admonition.mdr-container-first::before {
   content: "\24D8"; /* ⓘ */
   position: absolute;
-  left: 0.45em;
+  inset-inline-start: 0.45em;
   top: 0.1em;
   color: var(--mdr-alert, var(--mdr-border));
   font-style: normal;

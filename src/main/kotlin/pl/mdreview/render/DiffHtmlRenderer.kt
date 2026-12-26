@@ -902,8 +902,10 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
     ): String = when (block.kind) {
         BlockKind.LIST_ITEM -> listItem(block, cls, marks, side, note, links)
         BlockKind.ALERT -> {
-            val title = markedText(block.plainText, marks)
-            "<p class=\"$cls mdr-alert-title${noteClass(note)}\"${noteAttributes(note)}>$title</p>"
+            // The title is the alert type and nothing else: a change is the type note, not a word diff, so the
+            // title keeps its own color instead of alert-colored text on a red or green word mark.
+            "<p class=\"$cls mdr-alert-title${noteClass(note)}\"${noteAttributes(note)}>" +
+                "<span class=\"mdr-alert-icon\" aria-hidden=\"true\"></span>" + escape(block.plainText) + "</p>"
         }
         BlockKind.FOOTNOTE -> {
             val label = block.label.orEmpty()

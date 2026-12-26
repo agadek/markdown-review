@@ -6,6 +6,13 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 
 ## [Unreleased]
 
+### Changed
+
+- **Changed alert types read cleanly:** when a `> [!NOTE]` becomes `> [!WARNING]`, both titles keep their own color
+  instead of alert-colored text on a red or green word mark, which was hard to read. The change shows as one small
+  "Note → Warning" pill after the new title instead of a second line under it. Alert titles also get GitHub's type
+  icons.
+
 ## [1.5.0] - 2026-12-11
 
 ### Added

@@ -254,6 +254,9 @@ class HtmlPageTest : BasePlatformTestCase() {
         val legend = HtmlPage.build(diff, "void 0", 0, legend = true)
         assertTrue(legend.contains("mdr.hints({legend: true"))
         assertTrue(legend.contains(HtmlPage.jsString("Not on this side")))
+        // Counts per change type, a click steps through them; the gestures sit behind the ? button.
+        assertTrue(legend.contains("added: ${HtmlPage.jsString("{0} added")}, removed: ${HtmlPage.jsString("{0} removed")}"))
+        assertTrue(legend.contains("help: ${HtmlPage.jsString("Mouse gestures")}"))
         // The double-click hint only where a double-click edits.
         assertFalse(legend.contains(quoted("Double-click a block to edit it")))
         val editable = HtmlPage.build(diff, "void 0", 0, actions = BlockActions(revert = false, apply = false, stamp = "s", editRight = true), legend = true)

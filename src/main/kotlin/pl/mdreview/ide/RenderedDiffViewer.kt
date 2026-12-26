@@ -455,7 +455,7 @@ class RenderedDiffViewer(
     internal fun commentOn(side: Int, range: LineRange) {
         val line = maxOf(range.start, range.end - 1)
         openTextDiffAt(side, line)
-        NotificationGroupManager.getInstance().getNotificationGroup(NOTIFICATION_GROUP)
+        NotificationGroupManager.getInstance().getNotificationGroup(ExportRenderedDiffAction.NOTIFICATION_GROUP)
             .createNotification(MarkdownReviewBundle.message("block.comment.hint", line + 1), NotificationType.INFORMATION)
             .notify(context.project)
     }
@@ -540,8 +540,6 @@ class RenderedDiffViewer(
     private companion object {
         /** The platform's "Show History for Selection" action. */
         const val SHOW_HISTORY_FOR_SELECTION = "Vcs.ShowHistoryForBlock"
-
-        const val NOTIFICATION_GROUP = "Markdown Review"
 
         /**
          * Actions that only a pull request diff window puts among its context actions: the GitHub plugin's

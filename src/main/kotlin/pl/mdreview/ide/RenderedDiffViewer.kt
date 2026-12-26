@@ -536,12 +536,11 @@ class RenderedDiffViewer(
          * of a moved block count as one move, not as a removal and an addition.
          */
         fun changeSummary(changes: List<BlockInfo>): List<String> {
-            val moved = changes.count { it.movedFrom != null }
             val counts = listOf(
                 "status.count.added" to changes.count { it.status == BlockStatus.ADDED && it.movedFrom == null },
                 "status.count.removed" to changes.count { it.status == BlockStatus.REMOVED && it.movedTo == null },
                 "status.count.modified" to changes.count { it.status == BlockStatus.MODIFIED },
-                "status.count.moved" to moved,
+                "status.count.moved" to changes.count { it.movedFrom != null },
             )
             return counts.filter { it.second > 0 }.map { (key, count) -> MarkdownReviewBundle.message(key, count) }
         }

@@ -118,11 +118,9 @@ object HtmlPage {
     private fun isDark() = ColorUtil.isDark(EditorColorsManager.getInstance().globalScheme.defaultBackground)
 
     /** The overview strip on the page's right edge: one mark per change, named by its type in the tooltip. */
-    fun overviewJs(): String {
-        fun text(key: String) = jsString(MarkdownReviewBundle.message(key))
-        return "mdr.overview({added: ${text("change.added")}, removed: ${text("change.removed")}, " +
-            "modified: ${text("change.modified")}, moved: ${text("change.moved")}});"
-    }
+    fun overviewJs(): String =
+        listOf("added", "removed", "modified", "moved")
+            .joinToString(", ", "mdr.overview({", "});") { "$it: ${jsString(MarkdownReviewBundle.message("change.$it"))}" }
 
     /**
      * The labels of the block toolbar that hover shows (edit source, go to source, more actions) and, while

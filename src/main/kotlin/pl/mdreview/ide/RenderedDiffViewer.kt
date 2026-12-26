@@ -153,6 +153,9 @@ class RenderedDiffViewer(
     private var rendered: Rendered? = null
     private var currentChange = -1
 
+    /** The view the latest render was started in; a resize that changes the view that fits renders again. */
+    private var requestedMode: ViewMode? = null
+
     /**
      * The view the next render draws: a side-by-side window narrower than [NARROW_WIDTH] shows the merged view, unless
      * the user chose side by side for this window. A window not laid out yet has no width and keeps its own view.
@@ -196,8 +199,8 @@ class RenderedDiffViewer(
         // Re-render only when a resize crosses the narrow width, not on every pixel.
         root.addComponentListener(object : ComponentAdapter() {
             override fun componentResized(e: ComponentEvent) {
-                val shown = rendered?.mode ?: return
-                if (shownMode != shown) scheduleRender(200)
+                val requested = requestedMode ?: return
+                if (shownMode != requested) scheduleRender(200)
             }
         })
         for (action in navigationActions) {
@@ -240,6 +243,7 @@ class RenderedDiffViewer(
         val format = format ?: DocumentFormat.MARKDOWN
         val options = settings.options()
         val shown = shownMode
+        requestedMode = shown
         // A page is on screen and about to be replaced: say so, the page may lag behind the documents for a moment.
         if (rendered != null) {
             statusLabel.icon = AnimatedIcon.Default.INSTANCE
@@ -291,7 +295,7 @@ class RenderedDiffViewer(
 
     private fun show(result: Rendered) {
         rendered = result
-        val (diff, stamp, _, shown) = result
+        val (diff, _, _, shown) = result
         root.showContent(browserPanel.component)
         narrowBanner.isVisible = shown != mode
         // The current change follows its block, as the page's outline does (mdr.markCurrent), not its position.
@@ -300,8 +304,6 @@ class RenderedDiffViewer(
         currentChange = if (currentIdx == null) -1 else changes.indexOfFirst { it.idx == currentIdx }
         browserPanel.show(diff, blockActions(result.pageStamp, shown))
         updateStatus()
-        // The window was laid out, or resized, while this page rendered: draw it again in the view that fits now.
-        if (shownMode != shown) scheduleRender(0)
     }
 
     /** `left:right` modification stamps of the documents, `-1` for a side without one. */
@@ -336,14 +338,14 @@ class RenderedDiffViewer(
      * edited source, as one undoable command. Refused, with a re-render, when a document changed after the page was rendered. Returns whether it edited.
      */
     internal fun performBlockAction(request: BlockActionRequest): Boolean {
-        val shown = rendered ?: return false
+        val page = rendered ?: return false
         // The page may be the other view of the same documents, still on screen after a resize: check against it.
-        val view = shown.viewOf(request.stamp)
-        if (view == null || stamp() != shown.stamp) {
+        val view = page.viewOf(request.stamp)
+        if (view == null || stamp() != page.stamp) {
             scheduleRender(0)
             return false
         }
-        val diff = shown.diff
+        val diff = page.diff
         if (!blockActions(request.stamp, view).allows(request.action)) return false
         val block = diff.blocks.getOrNull(request.idx) ?: return false
         request.action.editSide?.let { side -> return saveSource(block, side, request.source ?: return false) }
@@ -666,14 +668,16 @@ class RenderedDiffViewer(
      */
     private data class Rendered(val diff: RenderedDiff, val stamp: String, val texts: List<String?>, val mode: ViewMode) {
         /** What the page sends back with each click: the documents' [stamp] and the view, which allows other buttons. */
-        val pageStamp: String get() = "${mode.name}:$stamp"
+        val pageStamp: String get() = pageStamp(mode)
+
+        private fun pageStamp(view: ViewMode) = "${view.name}:$stamp"
 
         /**
          * The view of the page [pageStamp] names, when it shows these documents; `null` for an older page. Its blocks
          * are this diff's blocks in either view.
          */
         fun viewOf(pageStamp: String): ViewMode? =
-            ViewMode.entries.firstOrNull { pageStamp == "${it.name}:$stamp" }
+            ViewMode.entries.firstOrNull { pageStamp == pageStamp(it) }
     }
 
     /** What a render produced: a page, nothing because a side is too large, or the renderer's failure. */
@@ -709,7 +713,7 @@ class RenderedDiffViewer(
         internal const val NARROW_WIDTH = 800
 
         /** Set on a diff window's context once the user keeps it side by side although it is narrow. */
-        private val KEEP_SIDE_BY_SIDE = Key.create<Boolean>("markdown.review.keep.side.by.side")
+        private val KEEP_SIDE_BY_SIDE = Key.create<Boolean>("MarkdownReview.keepSideBySide")
 
         /**
          * Actions that only a pull request diff window puts among its context actions: the GitHub plugin's

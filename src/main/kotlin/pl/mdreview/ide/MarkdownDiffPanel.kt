@@ -1,22 +1,20 @@
 package pl.mdreview.ide
 
-import com.intellij.ide.BrowserUtil
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.util.Disposer
-import com.intellij.ui.components.JBLabel
+import com.intellij.icons.AllIcons
+import com.intellij.ide.BrowserUtil
 import com.intellij.ui.jcef.JBCefBrowser
 import com.intellij.ui.jcef.JBCefBrowserBase
 import com.intellij.ui.jcef.JBCefJSQuery
-import com.intellij.util.ui.UIUtil
 import org.cef.callback.CefPdfPrintCallback
 import org.cef.misc.CefPdfPrintSettings
 import pl.mdreview.api.RenderedDiff
 import java.awt.Point
 import java.nio.file.Path
 import javax.swing.JComponent
-import javax.swing.SwingConstants
 
 /** What [RenderedDiffViewer] shows a [RenderedDiff] in. */
 interface RenderedDiffView {
@@ -214,8 +212,11 @@ internal fun isExternalLink(href: String): Boolean = when (href.substringBefore(
 
 /** Shown instead of [MarkdownDiffPanel] when the IDE runtime has no JCEF (NFR-6). */
 class JcefUnavailableView : RenderedDiffView {
-    override val component: JComponent =
-        JBLabel(MarkdownReviewBundle.message("jcef.unavailable"), SwingConstants.CENTER).apply { componentStyle = UIUtil.ComponentStyle.REGULAR }
+    override val component: JComponent = EmptyStatePanel(
+        AllIcons.General.Information,
+        MarkdownReviewBundle.message("jcef.unavailable.title"),
+        MarkdownReviewBundle.message("jcef.unavailable"),
+    )
     override fun show(diff: RenderedDiff) = Unit
     override fun refreshTheme() = Unit
     override fun goTo(blockIdx: Int) = Unit

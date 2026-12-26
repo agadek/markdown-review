@@ -6,6 +6,18 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 
 ## [Unreleased]
 
+### Changed
+
+- **Clearer notices in place of the rendered view:** a file over the size limit now shows each side's actual size, a
+  **Render Anyway** button for that window and a link to the limit in Settings. A runtime without JCEF and the AsciiDoc
+  renderer starting up get the same centered notice, the latter with a spinner. While a page re-renders after an edit,
+  the status shows "Updating...".
+
+### Fixed
+
+- **A failed render no longer leaves "Rendering..." forever:** the viewer says what failed and offers **Retry** and
+  **Open Text Viewer**.
+
 ## [1.5.0] - 2026-12-11
 
 ### Added

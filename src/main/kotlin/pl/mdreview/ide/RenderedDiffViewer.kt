@@ -26,6 +26,8 @@ import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.command.CommandProcessor
 import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.openapi.diagnostic.ControlFlowException
+import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.editor.colors.EditorColorsListener
 import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.editor.event.DocumentEvent
@@ -45,9 +47,9 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vcs.ProjectLevelVcsManager
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.ui.AnimatedIcon
 import com.intellij.ui.awt.RelativePoint
 import com.intellij.ui.components.JBLabel
-import com.intellij.ui.components.panels.VerticalLayout
 import com.intellij.ui.jcef.JBCefApp
 import com.intellij.util.Alarm
 import com.intellij.util.OpenSourceUtil
@@ -65,7 +67,7 @@ import java.awt.BorderLayout
 import java.awt.Point
 import java.nio.file.Files
 import java.nio.file.Path
-import javax.swing.JButton
+import java.util.concurrent.CancellationException
 import javax.swing.JComponent
 import javax.swing.JPanel
 
@@ -106,8 +108,11 @@ class RenderedDiffViewer(
         ApplicationManager.getApplication().invokeLater({ navigateToSource(side, line) }, ModalityState.any())
     }
     private val root = RootPanel()
-    private val largeFileNotice by lazy { createLargeFileNotice() }
     private val preparingAsciiDocNotice by lazy { createPreparingAsciiDocNotice() }
+
+    /** Set by the large-file notice's Render Anyway button: this viewer renders above the limit from then on. */
+    @Volatile
+    private var ignoreSizeLimit = false
 
     private var changes: List<BlockInfo> = emptyList()
 
@@ -174,31 +179,55 @@ class RenderedDiffViewer(
         if (awaitAsciiDoc()) return
         val format = format ?: DocumentFormat.MARKDOWN
         val options = settings.options()
-        ReadAction.nonBlocking<Rendered?> {
-            if (RenderedMarkdownDiffTool.isTooLarge(contents)) return@nonBlocking null
+        // A page is on screen and about to be replaced: say so, the page may lag behind the documents for a moment.
+        if (rendered != null) {
+            statusLabel.icon = AnimatedIcon.Default.INSTANCE
+            statusLabel.text = MarkdownReviewBundle.message("status.updating")
+        }
+        ReadAction.nonBlocking<RenderResult> {
+            if (!ignoreSizeLimit && RenderedMarkdownDiffTool.isTooLarge(contents)) return@nonBlocking RenderResult.TooLarge
             val stamp = stamp()
             val texts = documents.map { it?.let { doc -> StringUtil.convertLineSeparators(doc.text) } }
-            Rendered(
-                RendererProvider.renderer.render(RenderRequest(texts[0], texts[1], mode, options, baseUris[0], baseUris[1], format)),
-                stamp,
-                texts,
-            )
+            try {
+                RenderResult.Done(
+                    Rendered(
+                        RendererProvider.renderer.render(RenderRequest(texts[0], texts[1], mode, options, baseUris[0], baseUris[1], format)),
+                        stamp,
+                        texts,
+                    ),
+                )
+            } catch (e: Exception) {
+                if (e is ControlFlowException || e is CancellationException) throw e
+                LOG.warn("Rendering the diff failed", e)
+                RenderResult.Failed(e)
+            }
         }
             .expireWith(disposable)
             .coalesceBy(this)
-            .finishOnUiThread(ModalityState.any(), ::show)
+            .finishOnUiThread(ModalityState.any(), ::showResult)
             .submit(AppExecutorUtil.getAppExecutorService())
     }
 
-    private fun show(result: Rendered?) {
-        rendered = result
-        if (result == null) {
-            changes = emptyList()
-            currentChange = -1
-            root.showContent(largeFileNotice)
-            statusLabel.text = MarkdownReviewBundle.message("status.too.large")
-            return
+    private fun showResult(result: RenderResult) {
+        statusLabel.icon = null
+        when (result) {
+            is RenderResult.Done -> show(result.rendered)
+            RenderResult.TooLarge -> showNotice(createLargeFileNotice(), MarkdownReviewBundle.message("status.too.large"))
+            is RenderResult.Failed -> showNotice(createErrorNotice(result.error), MarkdownReviewBundle.message("status.failed"))
         }
+    }
+
+    /** Shows [notice] in place of the page; there are no changes to navigate until a page is back. */
+    private fun showNotice(notice: JComponent, status: String) {
+        rendered = null
+        changes = emptyList()
+        currentChange = -1
+        root.showContent(notice)
+        statusLabel.text = status
+    }
+
+    private fun show(result: Rendered) {
+        rendered = result
         val (diff, stamp) = result
         root.showContent(browserPanel.component)
         changes = diff.changes
@@ -318,6 +347,7 @@ class RenderedDiffViewer(
         changes = emptyList()
         currentChange = -1
         root.showContent(preparingAsciiDocNotice)
+        statusLabel.icon = null
         statusLabel.text = MarkdownReviewBundle.message("asciidoc.preparing")
         if (!isPreparingAsciiDoc) {
             isPreparingAsciiDoc = true
@@ -330,33 +360,85 @@ class RenderedDiffViewer(
     }
 
     /** Shown while Asciidoctor starts; the page follows when the runtime reports ready. */
-    private fun createPreparingAsciiDocNotice(): JComponent {
-        val panel = noticePanel()
-        panel.add(JBLabel(MarkdownReviewBundle.message("asciidoc.preparing")))
-        return panel
-    }
+    private fun createPreparingAsciiDocNotice(): JComponent =
+        EmptyStatePanel(AnimatedIcon.Default.INSTANCE, MarkdownReviewBundle.message("asciidoc.preparing"))
 
-    /** Shown instead of the page when a side is above [LargeFiles.limit] (NFR-4). */
-    private fun createLargeFileNotice(): JComponent {
+    /**
+     * Shown instead of the page when a side is above [LargeFiles.limit] (NFR-4), with each side's actual size, the
+     * text viewer, a one-off render above the limit and the setting that holds the limit.
+     */
+    internal fun createLargeFileNotice(): EmptyStatePanel {
         val limit = LargeFiles.limit()
-        val message = JBLabel(
-            MarkdownReviewBundle.message("large.file.message", limit.maxLines, limit.maxBytes / (1024 * 1024)),
-        )
-        val panel = noticePanel()
-        panel.add(message)
-        if (context is DiffContextEx) {
-            panel.add(JButton(MarkdownReviewBundle.message("large.file.open.text")).apply {
-                addActionListener {
+        val sizes = listOf(0, 1).mapNotNull { side ->
+            val text = documents[side]?.immutableCharSequence ?: return@mapNotNull null
+            MarkdownReviewBundle.message(
+                if (side == 0) "large.file.left" else "large.file.right",
+                StringUtil.countNewLines(text) + 1,
+                (utf8Bytes(text) + 1023) / 1024,
+            )
+        }
+        val details = sizes.joinToString(" \u00B7 ") + "\n" +
+            MarkdownReviewBundle.message("large.file.limit", limit.maxLines, limit.maxBytes / 1024)
+        val buttons = buildList<Pair<String, () -> Unit>> {
+            if (context is DiffContextEx) {
+                add(MarkdownReviewBundle.message("large.file.open.text") to {
                     context.putUserData(RenderedMarkdownDiffTool.TEXT_VIEWER_FOR_LARGE_FILES, true)
                     context.reopenDiffRequest()
-                }
+                })
+            }
+            add(MarkdownReviewBundle.message("large.file.render.anyway") to {
+                ignoreSizeLimit = true
+                scheduleRender(0)
             })
         }
-        return panel
+        return EmptyStatePanel(
+            AllIcons.General.Warning,
+            MarkdownReviewBundle.message("large.file.title"),
+            details,
+            buttons,
+            MarkdownReviewBundle.message("large.file.change.limit") to {
+                ShowSettingsUtil.getInstance().showSettingsDialog(context.project, MarkdownReviewConfigurable::class.java)
+            },
+        )
     }
 
-    /** The panel a notice shown in place of the page is laid out in. */
-    private fun noticePanel(): JPanel = JPanel(VerticalLayout(JBUI.scale(8))).apply { border = JBUI.Borders.empty(16) }
+    /** Shown instead of the page when the renderer failed: what failed, a retry and the text viewer. */
+    internal fun createErrorNotice(error: Throwable): EmptyStatePanel {
+        val message = error.message?.lineSequence()?.firstOrNull()?.let { StringUtil.trimMiddle(it, 160) }
+        val details = error.javaClass.simpleName + (if (message.isNullOrBlank()) "" else ": $message")
+        val buttons = buildList<Pair<String, () -> Unit>> {
+            add(MarkdownReviewBundle.message("render.failed.retry") to { scheduleRender(0) })
+            if (context is DiffContextEx) add(MarkdownReviewBundle.message("large.file.open.text") to { openTextViewerOnce() })
+        }
+        return EmptyStatePanel(AllIcons.General.Error, MarkdownReviewBundle.message("render.failed.title"), details, buttons)
+    }
+
+    /** Reopens this window in the text viewer, once: the next reopen picks the rendered viewer again. */
+    private fun openTextViewerOnce() {
+        val reopen = context as? DiffContextEx ?: return
+        context.putUserData(RenderedMarkdownDiffTool.TEXT_VIEWER_ONCE, true)
+        try {
+            reopen.reopenDiffRequest()
+        } finally {
+            ApplicationManager.getApplication().invokeLater(
+                { context.putUserData(RenderedMarkdownDiffTool.TEXT_VIEWER_ONCE, null) },
+                ModalityState.any(),
+            )
+        }
+    }
+
+    /** The size of [text] in UTF-8, counted as [pl.mdreview.api.SizeLimit] counts it. */
+    private fun utf8Bytes(text: CharSequence): Long {
+        var bytes = 0L
+        for (c in text) {
+            bytes += when {
+                c.code < 0x80 -> 1
+                c.code < 0x800 || c.isSurrogate() -> 2
+                else -> 3
+            }
+        }
+        return bytes
+    }
 
     /** The directory of a local file as a `file:` URI ending with `/`, for resolving relative images. */
     private fun baseUri(content: DiffContent): String? {
@@ -365,6 +447,7 @@ class RenderedDiffViewer(
     }
 
     private fun updateStatus() {
+        statusLabel.icon = null
         statusLabel.text = when {
             changes.isEmpty() -> MarkdownReviewBundle.message("status.no.differences")
             currentChange < 0 -> MarkdownReviewBundle.message("status.changes", changes.size)
@@ -493,6 +576,13 @@ class RenderedDiffViewer(
     /** A diff on screen, the documents' stamps it was computed from and their texts, `\n`-separated, per side. */
     private data class Rendered(val diff: RenderedDiff, val stamp: String, val texts: List<String?>)
 
+    /** What a render produced: a page, nothing because a side is too large, or the renderer's failure. */
+    private sealed interface RenderResult {
+        data class Done(val rendered: Rendered) : RenderResult
+        data object TooLarge : RenderResult
+        data class Failed(val error: Exception) : RenderResult
+    }
+
     private inner class RootPanel : JPanel(BorderLayout()) {
         init {
             add(browserPanel.component, BorderLayout.CENTER)
@@ -508,6 +598,8 @@ class RenderedDiffViewer(
     }
 
     private companion object {
+        val LOG = Logger.getInstance(RenderedDiffViewer::class.java)
+
         /** The platform's "Show History for Selection" action. */
         const val SHOW_HISTORY_FOR_SELECTION = "Vcs.ShowHistoryForBlock"
 

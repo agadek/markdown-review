@@ -6,6 +6,12 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 
 ## [Unreleased]
 
+### Changed
+
+- **Changes no longer rely on color alone:** removed words are struck through and added words underlined in both
+  views, and each changed block's bar carries a glyph: `+` added, `−` removed, `~` modified, `⇅` moved. The change type
+  stays readable with red-green color blindness and in grayscale exports.
+
 ### Fixed
 
 - **Right-to-left text:** Hebrew, Arabic and other right-to-left paragraphs, headings and list items now run right to

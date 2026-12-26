@@ -138,7 +138,7 @@ html, body {
 .mdr-root h5, .mdr-root h6 { font-size: 0.95em; color: var(--mdr-muted); }
 .mdr-root p, .mdr-root ul, .mdr-root ol, .mdr-root blockquote,
 .mdr-root pre, .mdr-root table { margin: 0.4em 0; }
-.mdr-root ul, .mdr-root ol { padding-inline-start: 1.8em; }
+.mdr-root ul, .mdr-root ol { padding-inline-start: 2.6em; }
 .mdr-root a { color: var(--mdr-link); text-decoration: none; }
 .mdr-root a:hover { text-decoration: underline; }
 .mdr-root img { max-width: 100%; }
@@ -184,31 +184,40 @@ html, body {
 /* ---------- Blocks and change markers ---------- */
 /*
  * .mdr-block: one diff block (heading, paragraph, list item, table row,
- * code block, front matter). The change marker is a bar at the start of the
- * line (::before): on the left, or on the right in a right-to-left block
- * (dir="auto" on prose, see the logical properties below); the background
- * carries the change type.
+ * code block, front matter). The change marker (::before) is a bar at the
+ * start of the line with a glyph next to it: + added, − removed, ~ modified,
+ * ⇅ moved. The glyph says the change type without relying on color; the
+ * background carries it too. The bar is on the left, or on the right in a
+ * right-to-left block (dir="auto" on prose, see the logical properties below).
  */
 .mdr-block {
   position: relative;
   padding-block: 0;
-  padding-inline: 0.75em 0.5em;
+  padding-inline: 1.4em 0.5em;
   border-radius: 3px;
 }
 .mdr-block::before {
   content: "";
   position: absolute;
   inset-inline-start: 0; top: 2px; bottom: 2px;
-  width: 3px;
-  border-radius: 2px;
-  background: transparent;
+  width: 1.15em;
+  padding-top: calc(0.3em - 3px);
+  border-inline-start: 3px solid transparent;
+  border-start-start-radius: 2px;
+  border-end-start-radius: 2px;
+  font-family: var(--mdr-font);
+  font-weight: 700;
+  font-style: normal;
+  line-height: 1.6;
+  text-align: center;
+  text-decoration: none;
 }
 .mdr-block.mdr-added    { background: var(--mdr-added-bg); }
 .mdr-block.mdr-removed  { background: var(--mdr-removed-bg); }
-.mdr-block.mdr-added::before    { background: var(--mdr-added-marker); }
-.mdr-block.mdr-removed::before  { background: var(--mdr-removed-marker); }
-.mdr-block.mdr-modified::before { background: var(--mdr-modified-marker); }
-.mdr-block.mdr-moved::before    { background: var(--mdr-moved-marker); }
+.mdr-block.mdr-added::before    { content: "+"; color: var(--mdr-added-marker); border-inline-start-color: var(--mdr-added-marker); }
+.mdr-block.mdr-removed::before  { content: "\2212"; color: var(--mdr-removed-marker); border-inline-start-color: var(--mdr-removed-marker); }
+.mdr-block.mdr-modified::before { content: "~"; color: var(--mdr-modified-marker); border-inline-start-color: var(--mdr-modified-marker); }
+.mdr-block.mdr-moved::before    { content: "\21C5"; color: var(--mdr-moved-marker); border-inline-start-color: var(--mdr-moved-marker); }
 .mdr-block.mdr-moved {
   background-image: linear-gradient(90deg, color-mix(in srgb, var(--mdr-moved-marker) 12%, transparent), transparent 60%);
 }
@@ -226,11 +235,11 @@ li.mdr-task.mdr-meta-changed input { outline: 2px solid var(--mdr-modified-marke
 /* Current change during navigation (F7 / Shift+F7) */
 .mdr-block.mdr-current { outline: 2px solid var(--mdr-current-outline); outline-offset: 1px; }
 
-/* List items as blocks: keep the bullet outside the background */
+/* List items as blocks: keep the bullet outside the background; the marker sits before the bullet */
 li.mdr-block { padding-inline-start: 0.25em; }
-li.mdr-block::before { inset-inline-start: -1.6em; }
-/* A task item is pulled back by 1.4em (it has no bullet); its bar goes 0.2em further to line up with the others. */
-li.mdr-task.mdr-block::before { inset-inline-start: -0.2em; }
+li.mdr-block::before { inset-inline-start: -2.5em; }
+/* A task item is pulled 1.4em back over its bullet: its marker lines up with the other items' markers. */
+li.mdr-task.mdr-block::before { inset-inline-start: -1.1em; }
 
 /* Table rows as blocks */
 tr.mdr-added   > td, tr.mdr-added   > th { background: var(--mdr-added-bg); }
@@ -238,6 +247,22 @@ tr.mdr-removed > td, tr.mdr-removed > th { background: var(--mdr-removed-bg); }
 tr.mdr-modified > td:first-child, tr.mdr-modified > th:first-child { box-shadow: inset 3px 0 0 var(--mdr-modified-marker); }
 tr.mdr-added    > td:first-child, tr.mdr-added    > th:first-child { box-shadow: inset 3px 0 0 var(--mdr-added-marker); }
 tr.mdr-removed  > td:first-child, tr.mdr-removed  > th:first-child { box-shadow: inset 3px 0 0 var(--mdr-removed-marker); }
+/* The row's glyph sits in the first cell, after the bar; every row's first cell keeps room for it. */
+tr.mdr-block > :first-child { position: relative; padding-left: 1.6em; }
+tr.mdr-added > :first-child::before,
+tr.mdr-removed > :first-child::before,
+tr.mdr-modified > :first-child::before {
+  position: absolute;
+  left: 3px; top: 0.3em;
+  width: 1.15em;
+  font-family: var(--mdr-font);
+  font-weight: 700;
+  line-height: 1.6;
+  text-align: center;
+}
+tr.mdr-added    > :first-child::before { content: "+"; color: var(--mdr-added-marker); }
+tr.mdr-removed  > :first-child::before { content: "\2212"; color: var(--mdr-removed-marker); }
+tr.mdr-modified > :first-child::before { content: "~"; color: var(--mdr-modified-marker); }
 td.mdr-cell-added,   th.mdr-cell-added,   .mdr-col-added   { background: var(--mdr-added-inline); }
 td.mdr-cell-removed, th.mdr-cell-removed, .mdr-col-removed { background: var(--mdr-removed-inline); }
 
@@ -251,14 +276,25 @@ pre .mdr-line.mdr-modified { box-shadow: inset 3px 0 0 var(--mdr-modified-marker
 .mdr-frontmatter pre { font-family: var(--mdr-mono); font-size: 0.85em; color: var(--mdr-muted); }
 .mdr-frontmatter > pre::before { content: "front matter"; display: block; font-size: 0.8em; text-transform: uppercase; letter-spacing: 0.05em; }
 
-/* ---------- Zmiany inline ---------- */
+/* ---------- Inline changes ---------- */
+/* Removed words are struck through and added words underlined, so they differ without color too. */
 ins.mdr-ins, del.mdr-del {
-  text-decoration: none;
   border-radius: 2px;
   padding: 0 1px;
 }
-ins.mdr-ins { background: var(--mdr-added-inline); }
-del.mdr-del { background: var(--mdr-removed-inline); }
+ins.mdr-ins {
+  background: var(--mdr-added-inline);
+  text-decoration: underline;
+  text-decoration-color: var(--mdr-added-marker);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+del.mdr-del {
+  background: var(--mdr-removed-inline);
+  text-decoration: line-through;
+  text-decoration-color: var(--mdr-removed-marker);
+  text-decoration-thickness: 1.5px;
+}
 /* Whitespace-only change (e.g. hard line break) */
 .mdr-ws-break::before { content: "\21B5"; color: var(--mdr-modified-marker); font-size: 0.85em; }
 .mdr-ws { box-shadow: 0 0 0 1px var(--mdr-modified-marker) inset; border-radius: 2px; }
@@ -267,8 +303,7 @@ del.mdr-del { background: var(--mdr-removed-inline); }
 img.mdr-img-changed { outline: 2px dashed var(--mdr-modified-marker); outline-offset: 2px; }
 img.mdr-img-missing { min-width: 4em; min-height: 2em; background: var(--mdr-code-bg); }
 
-/* Strikethrough only in the merged view */
-.mdr-merged del.mdr-del,
+/* A whole removed block is struck through only in the merged view; side by side it has its own column */
 .mdr-merged .mdr-block.mdr-removed {
   text-decoration: line-through;
   text-decoration-color: var(--mdr-removed-marker);
@@ -470,7 +505,7 @@ details.mdr-math-source > summary {
 /* Callout list: <1>, <2> markers; each row keeps its own start number. */
 .mdr-root ol.mdr-callout {
   list-style-type: decimal;
-  padding-inline-start: calc(2.8em + var(--depth, 0) * 1.8em);
+  padding-inline-start: calc(3.6em + var(--depth, 0) * 1.8em);
 }
 .mdr-root ol.mdr-callout > li::marker {
   content: "<" counter(list-item) ">\00a0\00a0";
@@ -478,7 +513,7 @@ details.mdr-math-source > summary {
   font-family: var(--mdr-mono);
   font-size: 0.9em;
 }
-.mdr-root ol.mdr-callout > li.mdr-block::before { inset-inline-start: -2.7em; }
+.mdr-root ol.mdr-callout > li.mdr-block::before { inset-inline-start: -3.5em; }
 
 /* Include directive and attribute entry: monospace, like a front matter line. */
 .mdr-root .mdr-include,

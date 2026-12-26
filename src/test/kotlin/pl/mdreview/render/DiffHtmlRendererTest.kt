@@ -173,6 +173,22 @@ class DiffHtmlRendererTest {
     }
 
     @Test
+    fun `change types do not rely on color alone`() {
+        val css = DiffHtmlRenderer().css()
+        // A glyph on each change bar, also on table rows.
+        assertContains(css, ".mdr-block.mdr-added::before    { content: \"+\";")
+        assertContains(css, ".mdr-block.mdr-removed::before  { content: \"\\2212\";")
+        assertContains(css, ".mdr-block.mdr-modified::before { content: \"~\";")
+        assertContains(css, ".mdr-block.mdr-moved::before    { content: \"\\21C5\";")
+        assertContains(css, "tr.mdr-added    > :first-child::before { content: \"+\";")
+        // Removed words struck through and added words underlined in both views, not only in the merged one.
+        val del = Regex("""(?m)^del\.mdr-del \{[^}]*}""").find(css)?.value.orEmpty()
+        val ins = Regex("""(?m)^ins\.mdr-ins \{[^}]*}""").find(css)?.value.orEmpty()
+        assertContains(del, "text-decoration: line-through;")
+        assertContains(ins, "text-decoration: underline;")
+    }
+
+    @Test
     fun `bare urls become links`() {
         val html = render("See https://example.com/a here", "See https://example.com/b here")
         assertContains(html, "<a rel=\"nofollow\" href=\"https://example.com/a\">https://example.com/<del class=\"mdr-del\">a</del></a>")

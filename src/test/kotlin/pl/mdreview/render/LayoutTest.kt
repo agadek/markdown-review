@@ -92,7 +92,7 @@ class LayoutTest {
     private companion object {
         /**
          * Measures the newest side of the page. A bar's x is the block's edge plus the resolved `left` of its
-         * `::before`; "left"/"right" says which edge of the block the bar touches.
+         * `::before`, and its width that of the `::before` box; "left"/"right" says which edge of the block it touches.
          */
         const val MEASURE_JS = """
             (function() {
@@ -105,8 +105,12 @@ class LayoutTest {
               function edge(el) {
                 var r = el.getBoundingClientRect(), x = barX(el);
                 if (Math.abs(x - r.left) < 1) return 'left';
-                if (Math.abs(x + 3 - r.right) < 1) return 'right';
-                return 'none(' + (x - r.left) + ')';
+                var cs = getComputedStyle(el, '::before');
+                var parts = cs.boxSizing === 'border-box' ? ['width']
+                  : ['width', 'paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'];
+                var w = parts.reduce(function(sum, p) { return sum + (parseFloat(cs[p]) || 0); }, 0);
+                if (Math.abs(x + w - r.right) < 1) return 'right';
+                return 'none(' + (x - r.left) + ' of ' + r.width + ')';
               }
               function byText(sel, text) { return blocks(sel).filter(function(b) { return b.textContent.indexOf(text) >= 0; })[0]; }
               var rtl = byText('.mdr-block', '\u05de\u05d3\u05e8\u05d9\u05da');

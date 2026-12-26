@@ -217,6 +217,20 @@ class HtmlPageTest : BasePlatformTestCase() {
         assertFalse(HtmlPage.build(diff, "void 0", 0, userCss = "  ").contains("mdr-user-css"))
     }
 
+    fun `test every page gets the block toolbar labels and the legend only when asked`() {
+        val diff = CoreMarkdownDiffRenderer().render(RenderRequest("# Title\n", "# Other title\n", ViewMode.SIDE_BY_SIDE))
+        fun quoted(text: String) = HtmlPage.jsString(text).removeSurrounding("\"")
+        val plain = HtmlPage.build(diff, "void 0", 0)
+        assertTrue(plain.contains("mdr.hints({legend: false, edit: ${HtmlPage.jsString("Edit source (double-click)")}"))
+        val legend = HtmlPage.build(diff, "void 0", 0, legend = true)
+        assertTrue(legend.contains("mdr.hints({legend: true"))
+        assertTrue(legend.contains(HtmlPage.jsString("Not on this side")))
+        // The double-click hint only where a double-click edits.
+        assertFalse(legend.contains(quoted("Double-click a block to edit it")))
+        val editable = HtmlPage.build(diff, "void 0", 0, actions = BlockActions(revert = false, apply = false, stamp = "s", editRight = true), legend = true)
+        assertTrue(editable.contains(quoted("Double-click a block to edit it")))
+    }
+
     companion object {
         private val adocInstance: Asciidoctor by lazy { Asciidoctor.Factory.create() }
     }

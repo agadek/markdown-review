@@ -16,3 +16,6 @@ An English paragraph that stays the same.
 ```sh
 echo "build" # שלב שני
 ```
+
+> [!NOTE]
+> An alert that stays the same.

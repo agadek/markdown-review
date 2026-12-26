@@ -59,7 +59,8 @@ A `<details>` element spanning several Markdown blocks is rendered as `<details 
 
 | Class | Where | Meaning |
 |---|---|---|
-| `mdr-alert` + `mdr-alert-<type>` | outermost `blockquote` around every block of an alert | Alert of type `note`, `tip`, `important`, `warning` or `caution`; border and title use `--mdr-alert-<type>` (from `--md-alert-<type>`). |
+| `mdr-alert` + `mdr-alert-<type>` | outermost `blockquote` around every block of an alert | Alert of type `note`, `tip`, `important`, `warning` or `caution`: a tinted, rounded box without a left bar, so the left edge only shows change bars. Tint, border and title use `--mdr-alert-<type>` (from `--md-alert-<type>`). |
+| `mdr-alert-first` / `mdr-alert-last` | with `mdr-alert` | First / last row of that alert on that side (its title row, and the row before a block outside it or the next alert). They close the box. |
 | `mdr-fnref` | `sup` around an `a href="#mdr-fn-<side>-<label>"` | Footnote reference; links to the definition on the same side. |
 | `del` without `mdr-del` | inline | Strikethrough written in the Markdown (`~~text~~`): line-through, no background. |
 
@@ -159,7 +160,7 @@ In the merged view the same wrappers sit inside `.mdr-item` instead of `.mdr-sid
 | `mdr-container-quote` | with `mdr-container` | `____` quote block: muted text behind a left bar. |
 | `mdr-container-verse` | with `mdr-container` | `____` verse block: the quote bar, italic. |
 | `mdr-container-open` | with `mdr-container` | `--` open block: a dashed rail, because AsciiDoc gives it no visible frame. |
-| `mdr-container-admonition` | with `mdr-container`, `mdr-alert` and `mdr-alert-<type>` | `[NOTE] ====`, `[WARNING] ====` and the other admonition blocks: a colored left bar, with the type icon on the first row. Types are `note`, `tip`, `important`, `warning`, `caution`. |
+| `mdr-container-admonition` | with `mdr-container`, `mdr-alert` and `mdr-alert-<type>` | `[NOTE] ====`, `[WARNING] ====` and the other admonition blocks: a tinted box without a left bar, with the type icon on the first row. Types are `note`, `tip`, `important`, `warning`, `caution`. |
 | `mdr-container-first` / `mdr-container-last` | with `mdr-container` | First / last row of that container on that side. Closes example and sidebar boxes and draws the admonition icon. |
 
 ### AsciiDoc blocks

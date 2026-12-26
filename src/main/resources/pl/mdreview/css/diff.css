@@ -165,8 +165,27 @@ html, body {
 /* Strikethrough written in the Markdown: no background, so it does not read as a removed word */
 .mdr-root del:not(.mdr-del) { text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: currentColor; background: none; }
 
-/* GitHub alerts (> [!NOTE]): the outermost quote carries the type, the title is its own block */
-.mdr-root blockquote.mdr-alert { color: var(--mdr-fg); border-inline-start-color: var(--mdr-alert); }
+/*
+ * GitHub alerts (> [!NOTE]): the outermost quote carries the type, the title is its own block. An alert is a tinted,
+ * rounded box with no left bar: in a diff the left edge belongs to the change bars, and a Note's blue bar would make
+ * the unchanged alert look modified.
+ */
+.mdr-root :is(blockquote.mdr-alert, .mdr-container-admonition) {
+  --mdr-alert-edge: 1px solid color-mix(in srgb, var(--mdr-alert, var(--mdr-border)) 30%, transparent);
+  border-inline: var(--mdr-alert-edge);
+  background: color-mix(in srgb, var(--mdr-alert, var(--mdr-border)) 8%, transparent);
+}
+.mdr-root blockquote.mdr-alert { color: var(--mdr-fg); padding: 0.1em 0.6em; }
+/*
+ * Every block of an alert or admonition is its own row; the first and last row on a side close the box. Longhand
+ * corners, so a one-row box gets all four.
+ */
+.mdr-root :is(blockquote.mdr-alert-first, .mdr-container-admonition.mdr-container-first) {
+  border-top: var(--mdr-alert-edge); border-start-start-radius: 6px; border-start-end-radius: 6px;
+}
+.mdr-root :is(blockquote.mdr-alert-last, .mdr-container-admonition.mdr-container-last) {
+  border-bottom: var(--mdr-alert-edge); border-end-start-radius: 6px; border-end-end-radius: 6px;
+}
 .mdr-alert-note { --mdr-alert: var(--mdr-alert-note); }
 .mdr-alert-tip { --mdr-alert: var(--mdr-alert-tip); }
 .mdr-alert-important { --mdr-alert: var(--mdr-alert-important); }
@@ -557,11 +576,13 @@ details.mdr-math-source > summary {
   border-inline-start: 1px dashed var(--mdr-quote-border);
 }
 
-/* Admonitions reuse GitHub alert colors; the type icon sits in a fixed gutter. */
+/*
+ * Admonitions reuse GitHub alert colors and, like them, are a tinted box with no left bar (see the alert rules), which
+ * stays free for the change bars. The type icon sits in a fixed gutter.
+ */
 .mdr-container-admonition {
   position: relative;
   padding-inline-start: 1.9em;
-  border-inline-start: 3px solid var(--mdr-alert, var(--mdr-border));
 }
 .mdr-container-admonition.mdr-container-first::before {
   content: "\24D8"; /* ⓘ */

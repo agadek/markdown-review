@@ -260,20 +260,39 @@ class DiffHtmlRendererTest {
         val html = render("> [!WARNING]\n> Careful.\n", "> [!CAUTION]\n> Careful.\n")
         // No word diff on the title: the old and new titles in their own colors, the change as the note.
         val icon = "<span class=\"mdr-alert-icon\" aria-hidden=\"true\"></span>"
-        assertContains(html, "<blockquote class=\"mdr-alert mdr-alert-warning\"><p class=\"mdr-block mdr-modified mdr-alert-title\">${icon}Warning</p>")
+        assertContains(html, "<blockquote class=\"mdr-alert mdr-alert-warning mdr-alert-first\"><p class=\"mdr-block mdr-modified mdr-alert-title\">${icon}Warning</p>")
         assertContains(
             html,
-            "<blockquote class=\"mdr-alert mdr-alert-caution\"><p class=\"mdr-block mdr-modified mdr-alert-title mdr-meta-changed\" " +
+            "<blockquote class=\"mdr-alert mdr-alert-caution mdr-alert-first\"><p class=\"mdr-block mdr-modified mdr-alert-title mdr-meta-changed\" " +
                 "data-change-note=\"Warning → Caution\">${icon}Caution</p>",
         )
-        assertContains(html, "<blockquote class=\"mdr-alert mdr-alert-caution\"><div class=\"mdr-block mdr-equal\"><p>Careful.</p>")
+        assertContains(html, "<blockquote class=\"mdr-alert mdr-alert-caution mdr-alert-last\"><div class=\"mdr-block mdr-equal\"><p>Careful.</p>")
         assertContains(DiffHtmlRenderer().css(), "--mdr-alert-caution")
+    }
+
+    @Test
+    fun `an alert's first and last rows on each side close its box`() {
+        val doc = "> [!NOTE]\n> One.\n>\n> Two.\n\n> [!TIP]\n> Three.\n\nAfter.\n"
+        for (mode in ViewMode.entries) {
+            val html = DiffHtmlRenderer(RenderOptions(mode = mode, collapseUnchanged = false))
+                .renderBody(MarkdownDiffEngine().diff(doc, doc.replace("Two", "Two and more")))
+            val classes = Regex("<blockquote class=\"(mdr-alert[^\"]*)\"").findAll(html).map { it.groupValues[1] }.distinct().toList()
+            assertEquals(
+                listOf(
+                    "mdr-alert mdr-alert-note mdr-alert-first", "mdr-alert mdr-alert-note",
+                    "mdr-alert mdr-alert-note mdr-alert-last", "mdr-alert mdr-alert-tip mdr-alert-first",
+                    "mdr-alert mdr-alert-tip mdr-alert-last",
+                ),
+                classes,
+                "$mode",
+            )
+        }
     }
 
     @Test
     fun `quotes nested in an alert keep the alert on the outermost quote`() {
         val html = render("> [!NOTE]\n> > inner\n", "> [!NOTE]\n> > inner\n")
-        assertContains(html, "<blockquote class=\"mdr-alert mdr-alert-note\"><blockquote><div class=\"mdr-block mdr-equal\"><p>inner</p>")
+        assertContains(html, "<blockquote class=\"mdr-alert mdr-alert-note mdr-alert-last\"><blockquote><div class=\"mdr-block mdr-equal\"><p>inner</p>")
     }
 
     @Test

@@ -50,6 +50,7 @@ import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vcs.ProjectLevelVcsManager
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.AnimatedIcon
+import com.intellij.ui.EditorNotificationPanel
 import com.intellij.ui.awt.RelativePoint
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.jcef.JBCefApp
@@ -69,6 +70,8 @@ import pl.mdreview.api.TextEdit
 import pl.mdreview.api.ViewMode
 import java.awt.BorderLayout
 import java.awt.Point
+import java.awt.event.ComponentAdapter
+import java.awt.event.ComponentEvent
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.CancellationException
@@ -111,6 +114,20 @@ class RenderedDiffViewer(
     private val browserPanel = viewFactory(disposable) { side, line ->
         ApplicationManager.getApplication().invokeLater({ navigateToSource(side, line) }, ModalityState.any())
     }
+
+    /** Set by the narrow-window banner's link: this window stays side by side at any width. */
+    private var keepSideBySide = false
+
+    /** Shown above the page while a side-by-side window is too narrow and shows the merged view instead. */
+    internal val narrowBanner = EditorNotificationPanel(EditorNotificationPanel.Status.Info).apply {
+        text(MarkdownReviewBundle.message("narrow.merged.notice"))
+        createActionLabel(MarkdownReviewBundle.message("narrow.merged.keep.side.by.side")) {
+            keepSideBySide = true
+            scheduleRender(0)
+        }
+        isVisible = false
+    }
+
     private val root = RootPanel()
     private val preparingAsciiDocNotice by lazy { createPreparingAsciiDocNotice() }
 
@@ -129,6 +146,17 @@ class RenderedDiffViewer(
     @Volatile
     private var rendered: Rendered? = null
     private var currentChange = -1
+
+    /**
+     * The view the next render draws: a side-by-side window narrower than [NARROW_WIDTH] shows the merged view, unless
+     * the user chose side by side for this window. A window not laid out yet has no width and keeps its own view.
+     */
+    internal val shownMode: ViewMode
+        get() {
+            val width = root.width
+            val narrow = width in 1 until JBUI.scale(NARROW_WIDTH)
+            return if (mode == ViewMode.SIDE_BY_SIDE && narrow && !keepSideBySide) ViewMode.MERGED else mode
+        }
 
     override fun getComponent(): JComponent = root
 
@@ -159,6 +187,13 @@ class RenderedDiffViewer(
                 updateStatus()
             }
         }
+        // Re-render only when a resize crosses the narrow width, not on every pixel.
+        root.addComponentListener(object : ComponentAdapter() {
+            override fun componentResized(e: ComponentEvent) {
+                val shown = rendered?.mode ?: return
+                if (shownMode != shown) scheduleRender(200)
+            }
+        })
         for (action in navigationActions) {
             action.registerCustomShortcutSet(KeymapUtil.getActiveKeymapShortcuts(action.shortcutActionId), root, disposable)
         }
@@ -198,6 +233,7 @@ class RenderedDiffViewer(
         if (awaitAsciiDoc()) return
         val format = format ?: DocumentFormat.MARKDOWN
         val options = settings.options()
+        val shown = shownMode
         // A page is on screen and about to be replaced: say so, the page may lag behind the documents for a moment.
         if (rendered != null) {
             statusLabel.icon = AnimatedIcon.Default.INSTANCE
@@ -210,9 +246,10 @@ class RenderedDiffViewer(
             try {
                 RenderResult.Done(
                     Rendered(
-                        RendererProvider.renderer.render(RenderRequest(texts[0], texts[1], mode, options, baseUris[0], baseUris[1], format)),
+                        RendererProvider.renderer.render(RenderRequest(texts[0], texts[1], shown, options, baseUris[0], baseUris[1], format)),
                         stamp,
                         texts,
+                        shown,
                     ),
                 )
             } catch (e: Exception) {
@@ -238,6 +275,7 @@ class RenderedDiffViewer(
     /** Shows [notice] in place of the page; there are no changes to navigate until a page is back. */
     private fun showNotice(notice: JComponent, status: String) {
         rendered = null
+        narrowBanner.isVisible = false
         changes = emptyList()
         currentChange = -1
         root.showContent(notice)
@@ -247,14 +285,17 @@ class RenderedDiffViewer(
 
     private fun show(result: Rendered) {
         rendered = result
-        val (diff, stamp) = result
+        val (diff, stamp, _, shown) = result
         root.showContent(browserPanel.component)
+        narrowBanner.isVisible = shown != mode
         // The current change follows its block, as the page's outline does (mdr.markCurrent), not its position.
         val currentIdx = changes.getOrNull(currentChange)?.idx
         changes = diff.changes
         currentChange = if (currentIdx == null) -1 else changes.indexOfFirst { it.idx == currentIdx }
-        browserPanel.show(diff, blockActions(stamp))
+        browserPanel.show(diff, blockActions(stamp, shown))
         updateStatus()
+        // The window was laid out, or resized, while this page rendered: draw it again in the view that fits now.
+        if (shownMode != shown) scheduleRender(0)
     }
 
     /** `left:right` modification stamps of the documents, `-1` for a side without one. */
@@ -262,10 +303,10 @@ class RenderedDiffViewer(
 
     /**
      * The block buttons and source editing for a page rendered at [stamp]: only for sides that can be edited.
-     * The merged view shows the right side, apart from removed blocks, so only the right side is edited there.
+     * The merged view, [shown], shows the right side, apart from removed blocks, so only the right side is edited there.
      */
-    internal fun blockActions(stamp: String): BlockActions {
-        val editLeft = mode == ViewMode.SIDE_BY_SIDE && canEdit(0)
+    private fun blockActions(stamp: String, shown: ViewMode): BlockActions {
+        val editLeft = shown == ViewMode.SIDE_BY_SIDE && canEdit(0)
         val editRight = canEdit(1)
         val buttons = settings.showBlockActions
         return BlockActions(
@@ -289,12 +330,12 @@ class RenderedDiffViewer(
      * edited source, as one undoable command. Refused, with a re-render, when a document changed after the page was rendered. Returns whether it edited.
      */
     internal fun performBlockAction(request: BlockActionRequest): Boolean {
-        val (diff, stamp) = rendered ?: return false
+        val (diff, stamp, _, shown) = rendered ?: return false
         if (request.stamp != stamp || stamp() != stamp) {
             scheduleRender(0)
             return false
         }
-        if (!blockActions(stamp).allows(request.action)) return false
+        if (!blockActions(stamp, shown).allows(request.action)) return false
         val block = diff.blocks.getOrNull(request.idx) ?: return false
         request.action.editSide?.let { side -> return saveSource(block, side, request.source ?: return false) }
         val region = block.edit ?: return false
@@ -610,8 +651,11 @@ class RenderedDiffViewer(
     /** The block's source lines on side [side], 0 left and 1 right; `null` when it has none there. */
     private fun BlockInfo.lines(side: Int): LineRange? = if (side == 0) left else right
 
-    /** A diff on screen, the documents' stamps it was computed from and their texts, `\n`-separated, per side. */
-    private data class Rendered(val diff: RenderedDiff, val stamp: String, val texts: List<String?>)
+    /**
+     * A diff on screen, the documents' stamps it was computed from, their texts, `\n`-separated, per side, and the
+     * view it was drawn in.
+     */
+    private data class Rendered(val diff: RenderedDiff, val stamp: String, val texts: List<String?>, val mode: ViewMode)
 
     /** What a render produced: a page, nothing because a side is too large, or the renderer's failure. */
     private sealed interface RenderResult {
@@ -620,14 +664,19 @@ class RenderedDiffViewer(
         data class Failed(val error: Exception) : RenderResult
     }
 
+    /** The narrow-window banner above whatever [showContent] last put in place: the page or a notice. */
     private inner class RootPanel : JPanel(BorderLayout()) {
+        private var content: JComponent = browserPanel.component
+
         init {
-            add(browserPanel.component, BorderLayout.CENTER)
+            add(narrowBanner, BorderLayout.NORTH)
+            add(content, BorderLayout.CENTER)
         }
 
         fun showContent(content: JComponent) {
-            if (content.parent === this) return
-            removeAll()
+            if (content === this.content) return
+            remove(this.content)
+            this.content = content
             add(content, BorderLayout.CENTER)
             revalidate()
             repaint()
@@ -636,6 +685,9 @@ class RenderedDiffViewer(
 
     internal companion object {
         private val LOG = Logger.getInstance(RenderedDiffViewer::class.java)
+
+        /** Below this width, in unscaled pixels, a side-by-side window shows the merged view (two columns get cramped). */
+        internal const val NARROW_WIDTH = 800
 
         /**
          * Actions that only a pull request diff window puts among its context actions: the GitHub plugin's

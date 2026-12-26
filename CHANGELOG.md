@@ -6,6 +6,12 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 
 ## [Unreleased]
 
+### Added
+
+- **Add Review Comment from the rendered view:** in a GitHub pull request diff, a block's right-click menu starts
+  with **Add Review Comment...**. It opens the text diff at the block's last line and says where to click to write
+  the comment, instead of making you find the line in the raw markup yourself.
+
 ## [1.5.0] - 2026-12-11
 
 ### Added

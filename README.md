@@ -54,8 +54,9 @@ window opens the selected Markdown or AsciiDoc changes in the rendered viewer, e
 viewer by default.
 
 Right-click a block for **Go to Source**, **Open in Text Diff Here** and **Show History for This Block**. Open in Text
-Diff Here switches the window to the text viewer at the block's line; in a pull request window, that is where the
-comment gutter starts a review comment on the block. Show History for This Block lists only the commits that changed
+Diff Here switches the window to the text viewer at the block's line. In a GitHub pull request window the menu starts
+with **Add Review Comment...**, which opens the text viewer at the block's last line and points to the gutter's +
+button there, so a review comment on the block is one click away. Show History for This Block lists only the commits that changed
 the block's lines, for a file under version control.
 
 ![Rendered merged diff in a dark theme](docs/screenshots/merged-dark.png)

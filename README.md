@@ -26,7 +26,8 @@ diff window, so it works wherever the IDE shows a diff of an `.md` or `.adoc` fi
 - **Rendered (side by side).** The left and right versions are rendered in two columns, with blocks (headings,
   paragraphs, list items, table rows, code blocks) aligned in rows. Removed blocks have a red background, added ones
   a green background, and the other side keeps an empty placeholder of the same height. Inside changed blocks,
-  individual words are highlighted.
+  individual words are highlighted: removed words struck through, added ones underlined. Each changed block's bar
+  carries a glyph (`+` added, `−` removed, `~` modified, `⇅` moved), so the change type does not depend on color.
 - **Rendered (merged).** One column: removed parts red and struck through, added parts green. Handy for reading a
   large change quickly.
 - **Mermaid diagrams.** ` ```mermaid ` blocks are drawn as diagrams, offline, in the editor's light or dark theme.
@@ -53,10 +54,12 @@ Tools menu. F7 and Shift+F7 move between changes; Ctrl/Cmd+click on a block open
 window opens the selected Markdown or AsciiDoc changes in the rendered viewer, even when diffs open with the text
 viewer by default.
 
-Right-click a block for **Go to Source**, **Open in Text Diff Here** and **Show History for This Block**. Open in Text
-Diff Here switches the window to the text viewer at the block's line. In a GitHub pull request window the menu starts
-with **Add Review Comment...**, which opens the text viewer at the block's last line and points to the gutter's +
-button there, so a review comment on the block is one click away. Show History for This Block lists only the commits that changed
+Pointing at a block shows a small toolbar with Edit Source, Go to Source and the block menu, and a legend above the diff
+explains the markers until you click Got It. Right-click a block for **Go to Source**, **Open in Text Diff Here** and
+**Show History for This Block**. Open in Text Diff Here switches the window to the text viewer at the block's line. In a
+GitHub pull request window the menu starts with **Add Review Comment...**, which opens the text viewer at the block's
+last line and points to the gutter's + button there, so a review comment on the block is one click away. Show History
+for This Block lists only the commits that changed
 the block's lines, for a file under version control.
 
 ![Rendered merged diff in a dark theme](docs/screenshots/merged-dark.png)

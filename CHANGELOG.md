@@ -8,9 +8,20 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 
 ### Added
 
+- **Block toolbar on hover:** pointing at a block shows small buttons for Edit Source (on a side that can be edited),
+  Go to Source and the block menu, so these actions no longer depend on knowing the double-click, Ctrl/Cmd+click and
+  right-click gestures.
+- **Legend:** a line above the rendered diff explains the colors, glyphs and striped gaps and lists the block gestures.
+  Got It hides it; Settings | Tools | Markdown Review brings it back.
 - **Add Review Comment from the rendered view:** in a GitHub pull request diff, a block's right-click menu starts
   with **Add Review Comment...**. It opens the text diff at the block's last line and says where to click to write
   the comment, instead of making you find the line in the raw markup yourself.
+
+### Changed
+
+- **Changes no longer rely on color alone:** removed words are struck through and added words underlined in both
+  views, and each changed block's bar carries a glyph: `+` added, `−` removed, `~` modified, `⇅` moved. The change type
+  stays readable with red-green color blindness and in grayscale exports.
 
 ## [1.5.0] - 2026-12-11
 

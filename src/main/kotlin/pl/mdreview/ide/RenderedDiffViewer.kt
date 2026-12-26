@@ -20,6 +20,8 @@ import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.actionSystem.DataKey
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.actionSystem.Separator
@@ -443,7 +445,9 @@ class RenderedDiffViewer(
     internal fun isReviewWindow(): Boolean {
         if (context !is DiffContextEx) return false
         val provider = context.getUserData(DiffUserDataKeys.DATA_PROVIDER) ?: return false
-        return REVIEW_DATA_IDS.any { id -> runCatching { provider.getData(id) }.getOrNull() != null }
+        // DataProvider.getData is override-only: read the provider through a data context instead.
+        val data = DataManager.getInstance().customizeDataContext(DataContext.EMPTY_CONTEXT, provider)
+        return REVIEW_DATA_IDS.any { id -> runCatching { data.getData(DataKey.create<Any>(id)) }.getOrNull() != null }
     }
 
     /**

@@ -114,8 +114,14 @@ object HtmlPage {
         if (!diff.bodyHtml.contains(MERMAID_CLASS)) return ""
         val theme = if (isDark()) "dark" else "default"
         return "<script nonce=\"$nonce\">" + mermaidJs + "</script>\n" +
-            "<script nonce=\"$nonce\">" + MERMAID_RUN_JS + "mdrDrawDiagrams('$theme', $restoreIdx);</script>"
+            "<script nonce=\"$nonce\">" + MERMAID_RUN_JS + MERMAID_COMPARE_JS +
+            "mdrDrawDiagrams('$theme', $restoreIdx, ${diagramLabelsJs()});</script>"
     }
+
+    /** Texts for the line over a changed diagram; `{0}` is the count. */
+    internal fun diagramLabelsJs(): String =
+        listOf("added", "removed", "changed", "title", "none")
+            .joinToString(", ", "{", "}") { "$it: ${jsString(MarkdownReviewBundle.message("diagram.summary.$it"))}" }
 
     /** `mermaid.min.js`, pinned in `src/main/resources/pl/mdreview/mermaid` (see THIRD_PARTY_NOTICES.md). */
     private val mermaidJs: String by lazy { inlineScript(MERMAID_JS) }
@@ -307,7 +313,7 @@ object HtmlPage {
      * restored position is applied again at the end unless the user has scrolled meanwhile.
      */
     private const val MERMAID_RUN_JS = """
-        function mdrDrawDiagrams(theme, restoreIdx) {
+        function mdrDrawDiagrams(theme, restoreIdx, labels) {
           var moved = false;
           ['wheel', 'keydown', 'mousedown', 'touchstart'].forEach(function(t) {
             window.addEventListener(t, function() { moved = true; }, {once: true, passive: true});
@@ -317,7 +323,11 @@ object HtmlPage {
           var blocks = Array.prototype.slice.call(document.querySelectorAll('.mdr-mermaid'));
           var n = 0;
           function next() {
-            if (n >= blocks.length) { if (!moved) mdr.restore(restoreIdx); return; }
+            if (n >= blocks.length) {
+              mdrCompareDiagrams(labels);
+              if (!moved) mdr.restore(restoreIdx);
+              return;
+            }
             var el = blocks[n];
             var id = 'mdr-mermaid-' + n++;
             var code = el.querySelector('.mdr-mermaid-code');
@@ -346,6 +356,73 @@ object HtmlPage {
             }).then(function() { setTimeout(next, 0); });
           }
           next();
+        }
+    """
+
+    /**
+     * Marks what changed between the old and the new drawing of each changed diagram: a node, edge, actor
+     * or message only in the new drawing gets `mdr-shape-added`, one only in the old drawing gets
+     * `mdr-shape-removed`, and a node whose text changed gets `mdr-shape-changed` in both. Nodes and edges
+     * are matched by the id Mermaid derives from the diagram source (`flowchart-A`, `L_A_B`, `classId-Foo`,
+     * `state-Idle`, `entity-USER`), with the per-drawing prefix and counter removed; actors and messages of
+     * a sequence diagram by their text, and by how many there are when a label repeats. A line above the
+     * row counts the changes.
+     */
+    private const val MERMAID_COMPARE_JS = """
+        function mdrShapeKey(el, svgId) {
+          var id = el.id || '';
+          if (svgId && id.indexOf(svgId + '-') === 0) id = id.slice(svgId.length + 1);
+          return id.replace(/-\d+$/, '').replace(/^(L_.*)_\d+$/, '$1');
+        }
+        function mdrShapes(drawing) {
+          var svg = drawing.querySelector('.mdr-mermaid-svg > svg');
+          if (!svg) return null;
+          var shapes = {};
+          function add(key, el, text) {
+            var s = shapes[key] || (shapes[key] = {els: [], text: text});
+            s.els.push(el);
+          }
+          svg.querySelectorAll('g.node[id]').forEach(function(g) { add('n:' + mdrShapeKey(g, svg.id), g, g.textContent.trim()); });
+          svg.querySelectorAll('path.flowchart-link[id]').forEach(function(p) { add('e:' + mdrShapeKey(p, svg.id), p, ''); });
+          svg.querySelectorAll('text.actor, text.messageText').forEach(function(t) { add('t:' + t.textContent.trim(), t, ''); });
+          return shapes;
+        }
+        function mdrCompareDiagrams(labels) {
+          document.querySelectorAll('.mdr-mermaid-row').forEach(function(row) {
+            var drawings = row.querySelectorAll(':scope > .mdr-side .mdr-mermaid, :scope > .mdr-mermaid-pair .mdr-mermaid');
+            if (drawings.length !== 2) return;
+            var before = mdrShapes(drawings[0]), after = mdrShapes(drawings[1]);
+            if (!before || !after) return;
+            var count = {added: 0, removed: 0, changed: 0};
+            function mark(els, cls) { els.forEach(function(el) { el.classList.add(cls); }); }
+            Object.keys(after).forEach(function(k) {
+              if (!before[k]) { mark(after[k].els, 'mdr-shape-added'); count.added++; }
+              else if (before[k].text !== after[k].text) {
+                mark(before[k].els, 'mdr-shape-changed'); mark(after[k].els, 'mdr-shape-changed'); count.changed++;
+              } else {
+                // Messages and actors are keyed by text, so a repeated label shares a key: compare how many there are.
+                var extra = after[k].els.length - before[k].els.length;
+                if (extra > 0) { mark(after[k].els.slice(-extra), 'mdr-shape-added'); count.added += extra; }
+                if (extra < 0) { mark(before[k].els.slice(extra), 'mdr-shape-removed'); count.removed -= extra; }
+              }
+            });
+            Object.keys(before).forEach(function(k) {
+              if (!after[k]) { mark(before[k].els, 'mdr-shape-removed'); count.removed++; }
+            });
+            var line = document.createElement('div');
+            line.className = 'mdr-diagram-summary';
+            var title = document.createElement('span');
+            title.textContent = count.added + count.removed + count.changed ? labels.title : labels.none;
+            line.appendChild(title);
+            ['added', 'removed', 'changed'].forEach(function(kind) {
+              if (!count[kind]) return;
+              var part = document.createElement('span');
+              part.className = 'mdr-diagram-summary-' + kind;
+              part.textContent = labels[kind].replace('{0}', count[kind]);
+              line.appendChild(part);
+            });
+            row.insertBefore(line, row.firstChild);
+          });
         }
     """
 

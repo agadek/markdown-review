@@ -34,6 +34,21 @@ class DiffHtmlRendererTest {
     }
 
     @Test
+    fun `a changed diagram captions the old drawing Before and the new one After in both views`() {
+        val old = "```mermaid\nflowchart LR\n    A --> B\n```\n"
+        val new = old.replace("B", "C")
+        val caption = { text: String -> "<div class=\"mdr-drawing-caption\">$text</div>" }
+        val sbs = render(old, new)
+        assertContains(sbs, "data-side=\"left\" data-line=\"0\">" + caption("Before"))
+        assertContains(sbs, "data-side=\"right\" data-line=\"0\">" + caption("After"))
+        val merged = render(old, new, RenderOptions(mode = ViewMode.MERGED))
+        assertContains(merged, "<div class=\"mdr-mermaid-old\">" + caption("Before"))
+        assertTrue(merged.indexOf(caption("After")) > merged.indexOf(caption("Before")), merged)
+        // An unchanged diagram has no captions.
+        assertFalse("mdr-drawing-caption" in render(old, old))
+    }
+
+    @Test
     fun `the first gap of a run of added or removed rows says where the block went`() {
         val html = render("# A\n\nold one\n\nold two\n\ntext\n", "# A\n\ntext\n\nnew one\n\nnew two\n")
         val added = "<div class=\"mdr-placeholder\"><span class=\"mdr-placeholder-label\">Added on the right \u2192</span></div>"

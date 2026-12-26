@@ -59,6 +59,9 @@ data class Labels(
     val movedFrom: (Boolean) -> String = { below -> if (below) "Moved here from below" else "Moved here from above" },
     /** Label on the old place of a moved block; true when the new place is further down. */
     val movedTo: (Boolean) -> String = { below -> if (below) "Moved down" else "Moved up" },
+    /** Captions over the old and the new drawing of a changed diagram or block formula. */
+    val before: String = "Before",
+    val after: String = "After",
     /** Label in the empty left cell of the first row of a run of added blocks. */
     val addedOnRight: String = "Added on the right \u2192",
     /** Label in the empty right cell of the first row of a run of removed blocks. */
@@ -284,16 +287,19 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
             "</summary><div class=\"$prefix-lines\">" + lines.joinToString("") { block(it, null) } + "</div></details>"
         return when (options.mode) {
             ViewMode.SIDE_BY_SIDE -> "<div class=\"mdr-row blk-$status $prefix-row\"$idx>" + source +
-                side("left", left, block.status, InlineMarks.NONE, null, LinkChanges.Result.NONE) +
-                side("right", right, block.status, InlineMarks.NONE, null, LinkChanges.Result.NONE) + "</div>\n"
+                side("left", left, block.status, InlineMarks.NONE, null, LinkChanges.Result.NONE, caption = caption(options.labels.before)) +
+                side("right", right, block.status, InlineMarks.NONE, null, LinkChanges.Result.NONE, caption = caption(options.labels.after)) + "</div>\n"
             ViewMode.MERGED -> {
-                val drawings = "<div class=\"$prefix-old\">" + renderBlock(left, DiffStatus.REMOVED, side = "left") + "</div>" +
-                    renderBlock(right, DiffStatus.ADDED)
+                val drawings = "<div class=\"$prefix-old\">" + caption(options.labels.before) +
+                    renderBlock(left, DiffStatus.REMOVED, side = "left") + "</div>" +
+                    caption(options.labels.after) + renderBlock(right, DiffStatus.ADDED)
                 "<div class=\"mdr-item blk-$status $prefix-row\"$idx data-side=\"right\" data-line=\"${right.source.startLine}\">" +
                     source + "<div class=\"$prefix-pair\">" + quote(drawings, right.context) + "</div></div>\n"
             }
         }
     }
+
+    private fun caption(text: String) = "<div class=\"mdr-drawing-caption\">${escape(text)}</div>"
 
     /** An unchanged HTML comment is invisible, like in the rendered document. */
     private fun hidden(block: DiffBlock): String =
@@ -319,6 +325,8 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
         /** HTML after the block, inside the side, when the side has content. */
         after: String = "",
         bounds: ContainerBounds = ContainerBounds.NONE,
+        /** HTML before the block, inside the side, when the side has content. */
+        caption: String = "",
         /** Text shown in the empty cell when the side has no content; `null` leaves the gap unlabelled. */
         placeholderLabel: String? = null,
     ): String {
@@ -328,7 +336,7 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
             return "$open><div class=\"mdr-placeholder\">$label</div></div>"
         }
         val inner = renderBlock(content, status, marks, side, note, links.nodeLinks(side), links.htmlLinks(side))
-        return "$open data-line=\"${content.source.startLine}\">" + frame(quote(inner, content.context), content, bounds) + after + "</div>"
+        return "$open data-line=\"${content.source.startLine}\">" + caption + frame(quote(inner, content.context), content, bounds) + after + "</div>"
     }
 
     /** Wraps a block in its quotes; inside a GitHub alert the outermost quote carries the alert's classes. */

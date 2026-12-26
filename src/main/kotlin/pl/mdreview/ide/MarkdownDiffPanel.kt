@@ -1,22 +1,20 @@
 package pl.mdreview.ide
 
+import com.intellij.icons.AllIcons
 import com.intellij.ide.BrowserUtil
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.util.Disposer
-import com.intellij.ui.components.JBLabel
 import com.intellij.ui.jcef.JBCefBrowser
 import com.intellij.ui.jcef.JBCefBrowserBase
 import com.intellij.ui.jcef.JBCefJSQuery
-import com.intellij.util.ui.UIUtil
 import org.cef.callback.CefPdfPrintCallback
 import org.cef.misc.CefPdfPrintSettings
 import pl.mdreview.api.RenderedDiff
 import java.awt.Point
 import java.nio.file.Path
 import javax.swing.JComponent
-import javax.swing.SwingConstants
 
 /** What [RenderedDiffViewer] shows a [RenderedDiff] in. */
 interface RenderedDiffView {
@@ -39,6 +37,9 @@ interface RenderedDiffView {
 
     /** Sets what a right-click on block `idx` on `side` calls, on the EDT, with the click's point in [component] (P3.4). */
     fun onBlockMenu(handler: (side: String, idx: Int, stamp: String, at: Point) -> Unit) = Unit
+
+    /** Sets what a click on a change's mark in the page's overview strip calls, on the EDT, with the block's index. */
+    fun onChangeClicked(handler: (blockIdx: Int) -> Unit) = Unit
 
     /** An edited block was not saved, for example because the file changed meanwhile; the editor stays open. */
     fun editRefused() = Unit
@@ -86,6 +87,7 @@ class MarkdownDiffPanel(parent: Disposable, private val onSourceClick: (side: St
     private var blockActionHandler: (BlockActionRequest) -> Unit = {}
     private var sourceProvider: (String, Int, String) -> String? = { _, _, _ -> null }
     private var blockMenuHandler: (String, Int, String, Point) -> Unit = { _, _, _, _ -> }
+    private var changeClickHandler: (Int) -> Unit = {}
 
     /** Snapshot requests waiting for the page's `export|` answer; only one may be in flight. */
     private val snapshots = SnapshotQueue<String?>()
@@ -115,6 +117,7 @@ class MarkdownDiffPanel(parent: Disposable, private val onSourceClick: (side: St
                     topIdx = it
                     topOffset = parts.getOrNull(2)?.toIntOrNull() ?: 0
                 }
+                "goto" -> parts.getOrNull(1)?.toIntOrNull()?.let { idx -> onEdt { changeClickHandler(idx) } }
                 "link" -> parts.getOrNull(1)?.takeIf(::isExternalLink)?.let(BrowserUtil::browse)
                 "edit" -> BlockActionRequest.parse(msg)?.let { request ->
                     // Saving closes the editor; the page that follows the edit replaces the one held back.
@@ -188,6 +191,10 @@ class MarkdownDiffPanel(parent: Disposable, private val onSourceClick: (side: St
         blockMenuHandler = handler
     }
 
+    override fun onChangeClicked(handler: (blockIdx: Int) -> Unit) {
+        changeClickHandler = handler
+    }
+
     override fun editRefused() {
         editing = true
         execute("mdr.editorRefused()")
@@ -231,8 +238,11 @@ internal fun isExternalLink(href: String): Boolean = when (href.substringBefore(
 
 /** Shown instead of [MarkdownDiffPanel] when the IDE runtime has no JCEF (NFR-6). */
 class JcefUnavailableView : RenderedDiffView {
-    override val component: JComponent =
-        JBLabel(MarkdownReviewBundle.message("jcef.unavailable"), SwingConstants.CENTER).apply { componentStyle = UIUtil.ComponentStyle.REGULAR }
+    override val component: JComponent = EmptyStatePanel(
+        AllIcons.General.Information,
+        MarkdownReviewBundle.message("jcef.unavailable.title"),
+        MarkdownReviewBundle.message("jcef.unavailable"),
+    )
     override fun show(diff: RenderedDiff) = Unit
     override fun refreshTheme() = Unit
     override fun goTo(blockIdx: Int) = Unit

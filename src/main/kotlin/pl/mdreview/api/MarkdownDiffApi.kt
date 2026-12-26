@@ -100,16 +100,19 @@ data class SizeLimit(val maxLines: Int = DEFAULT_MAX_LINES, val maxBytes: Long =
         var bytes = 0L
         for (c in text) {
             if (c == '\n' && ++lines > maxLines) return true
-            bytes += when {
-                c.code < 0x80 -> 1
-                c.code < 0x800 || c.isSurrogate() -> 2
-                else -> 3
-            }
+            bytes += utf8Bytes(c)
         }
         return bytes > maxBytes
     }
 
     companion object {
+        /** The bytes [c] takes in UTF-8: a surrogate counts as two, so a surrogate pair takes four. */
+        fun utf8Bytes(c: Char): Int = when {
+            c.code < 0x80 -> 1
+            c.code < 0x800 || c.isSurrogate() -> 2
+            else -> 3
+        }
+
         const val DEFAULT_MAX_LINES = 20_000
         const val DEFAULT_MAX_BYTES = 2L * 1024 * 1024
         val DEFAULT = SizeLimit()

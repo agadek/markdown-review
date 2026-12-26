@@ -20,7 +20,8 @@ Colors and fonts are CSS variables (`--mdr-bg`, `--mdr-fg`, `--mdr-added-bg`, `-
 | `mdr-sbs-header` | `div` with two children | Sticky header with file names/revisions (left, right). |
 | `mdr-row` | `div` in `.mdr-sbs` | Grid row: exactly two `.mdr-side` + optional `.mdr-actions`. Matching blocks share a row, so they stay aligned. Attribute `data-block-id`. |
 | `mdr-side mdr-left` / `mdr-side mdr-right` | `div` in `.mdr-row` | Left (old) and right (new) cell of the row. |
-| `mdr-placeholder` | `div` in `.mdr-side` | Empty space on the side that lacks the block (added/removed). Hatched background. |
+| `mdr-placeholder` | `div` in `.mdr-side` | Empty space on the side that lacks the block (added/removed). Hatched and outlined in the colour of the change on the other side (added, removed or moved). |
+| `mdr-placeholder-label` | `span` in `.mdr-placeholder` | Says where the missing block went ("Added on the right →", "← Removed on the left"). Only the first placeholder of a run of plain added or removed rows has one; a moved block's gap has none, since the move note says it. |
 | `mdr-empty` | `div` | "No differences" / empty document message. |
 | `mdr-notice` | `div` | Boxed notice (e.g. JCEF unavailable, file too large). |
 
@@ -44,7 +45,7 @@ Additional block classes:
 | `mdr-current` | Currently selected change during navigation (F7 / Shift+F7): outline, buttons always visible. Can go on `.mdr-block` or `.mdr-row`. |
 | `mdr-frontmatter` | YAML front matter block (on `.mdr-block`, with `<pre><code>` inside). Shows a "front matter" label. |
 | `mdr-task` | Task list item (`li` with `<input type="checkbox" disabled>`). With `mdr-meta-changed` the checkbox is outlined. |
-| `mdr-alert-title` | Title line of a GitHub alert (`p`, its own block), e.g. "Note". A changed type carries `mdr-meta-changed`. |
+| `mdr-alert-title` | Title line of a GitHub alert (`p`, its own block), e.g. "Note", starting with an empty `span.mdr-alert-icon` that draws the type icon. The title has no word diff: a changed type carries `mdr-meta-changed`, drawn as a pill after the title. |
 | `mdr-footnote` | Footnote definition (`div`, its own block) with `id="mdr-fn-<side>-<label>"`; children `.mdr-fn-label` and `.mdr-fn-body`. |
 | `mdr-html` | Raw HTML block (`div`), sanitized; word marks on its visible text. A change only in the markup carries `mdr-meta-changed` ("HTML changed"). A single-block `<details>` inside renders `open` when the block changed. |
 | `mdr-comment` | HTML comment block (`div`, `title="HTML comment"`), child `.mdr-comment-text` drawn as `<!-- text -->`. An unchanged comment's row has the `hidden` attribute. |

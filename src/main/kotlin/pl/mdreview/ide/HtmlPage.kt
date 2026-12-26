@@ -63,6 +63,7 @@ object HtmlPage {
             mdr.restore($restoreIdx, $restoreOffset);
             mdr.markCurrent($currentIdx);
             mdr.setStamp(${jsString(actions.stamp)});
+            ${overviewJs()}
             ${hintsJs(actions, legend)}
             ${actionsJs(diff, actions)}
             </script>
@@ -120,6 +121,11 @@ object HtmlPage {
     private val mermaidJs: String by lazy { inlineScript(MERMAID_JS) }
 
     private fun isDark() = ColorUtil.isDark(EditorColorsManager.getInstance().globalScheme.defaultBackground)
+
+    /** The overview strip on the page's right edge: one mark per change, named by its type in the tooltip. */
+    fun overviewJs(): String =
+        listOf("added", "removed", "modified", "moved")
+            .joinToString(", ", "mdr.overview({", "});") { "$it: ${jsString(MarkdownReviewBundle.message("change.$it"))}" }
 
     /**
      * The labels of the block toolbar that hover shows (edit source, go to source, more actions) and, while
@@ -358,6 +364,17 @@ object HtmlPage {
         }
         .mdr-editor-hint { margin-top: 2px; font-size: 0.8em; color: var(--md-muted); }
         .mdr-editor-refused { color: var(--md-alert-caution); }
+        /* The overview strip: where the changes are in the whole document, like the editor's error stripe. */
+        .mdr-overview {
+          position: fixed; top: 0; right: 0; bottom: 0; width: 9px; z-index: 4;
+          background: color-mix(in srgb, var(--md-fg) 5%, transparent);
+        }
+        .mdr-overview-tick { position: absolute; left: 1px; right: 1px; min-height: 3px; border-radius: 1px; cursor: pointer; }
+        .mdr-overview-tick:hover { left: 0; right: 0; }
+        .mdr-overview-added { background: var(--mdr-added-marker); }
+        .mdr-overview-removed { background: var(--mdr-removed-marker); }
+        .mdr-overview-modified { background: var(--mdr-modified-marker); }
+        .mdr-overview-moved { background: var(--mdr-moved-marker); }
         /* The block toolbar that hover shows: edit source, go to source, more actions. */
         .mdr-hover {
           position: absolute; top: 2px; right: 4px; z-index: 3; display: flex; gap: 2px; padding: 2px;
@@ -396,7 +413,7 @@ object HtmlPage {
         .mdr-legend-dismiss:hover { background: var(--mdr-button-hover); }
         /* Printing (PDF export) keeps the diff colors and leaves out what only works in the IDE. */
         * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        @media print { .mdr-actions, .mdr-editor, .mdr-hover, .mdr-legend { display: none !important; } .mdr-current, .mdr-current > [data-side] { outline: none; } }
+        @media print { .mdr-actions, .mdr-editor, .mdr-overview, .mdr-hover, .mdr-legend { display: none !important; } .mdr-current, .mdr-current > [data-side] { outline: none; } }
     """
 
     /**
@@ -407,6 +424,7 @@ object HtmlPage {
      * `edit|edit-<side>|<idx>|<stamp>|<markdown>` saving the editor, `closed` the editor closed without saving,
      * `menu|<side>|<idx>|<stamp>|<x>|<y>` a right-click on a block, at the given point of the page,
      * `export|<html>` the page as drawn, without scripts and block controls, for [HtmlExport] (P3.6),
+     * `goto|<idx>` a click on a change's mark in the overview strip, after the page scrolled to it.
      * `legend|hide` the legend's dismiss button was clicked.
      */
     private const val BRIDGE_JS = """
@@ -542,6 +560,49 @@ object HtmlPage {
           });
           return {
             setStamp: function(pageStamp) { stamp = pageStamp; },
+            overview: function(labels) {
+              var strip = document.createElement('div');
+              strip.className = 'mdr-overview';
+              strip.setAttribute('aria-hidden', 'true');
+              document.body.appendChild(strip);
+              function kind(el) {
+                if (el.classList.contains('mdr-moved')) return 'moved';
+                var m = /\bblk-(added|removed|modified)\b/.exec(el.className);
+                return m && m[1];
+              }
+              function draw() {
+                strip.textContent = '';
+                var total = document.documentElement.scrollHeight;
+                var rows = document.querySelectorAll('[data-idx]');
+                for (var i = 0; i < rows.length; i++) {
+                  var type = kind(rows[i]);
+                  var el = box(rows[i]);
+                  if (!type || !el.getClientRects().length) continue;
+                  var r = el.getBoundingClientRect();
+                  var tick = document.createElement('div');
+                  tick.className = 'mdr-overview-tick mdr-overview-' + type;
+                  tick.style.top = ((r.top + window.scrollY) / total * 100) + '%';
+                  tick.style.height = (r.height / total * 100) + '%';
+                  tick.title = labels[type] + ': ' + (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+                  tick.setAttribute('data-goto', rows[i].getAttribute('data-idx'));
+                  strip.appendChild(tick);
+                }
+              }
+              strip.addEventListener('click', function(e) {
+                var tick = e.target.closest('[data-goto]');
+                if (!tick) return;
+                var idx = tick.getAttribute('data-goto');
+                mdr.goTo(idx);
+                mdrSend('goto|' + idx);
+              });
+              // Diagrams, formulas, images and folds change the page's height after the first layout.
+              var pending = null;
+              new ResizeObserver(function() {
+                clearTimeout(pending);
+                pending = setTimeout(draw, 100);
+              }).observe(document.body);
+              draw();
+            },
             hints: function(spec) {
               hintText = spec;
               if (!spec.legend || document.querySelector('.mdr-legend')) return;
@@ -654,7 +715,7 @@ object HtmlPage {
             },
             snapshot: function() {
               var doc = document.documentElement.cloneNode(true);
-              var drop = doc.querySelectorAll('script, .mdr-actions, .mdr-editor, .mdr-hover, .mdr-legend');
+              var drop = doc.querySelectorAll('script, .mdr-actions, .mdr-editor, .mdr-overview, .mdr-hover, .mdr-legend');
               for (var i = 0; i < drop.length; i++) drop[i].remove();
               ['mdr-current', 'mdr-editing', 'mdr-gutter', 'mdr-gutter-wide'].forEach(function(cls) {
                 var marked = doc.querySelectorAll('.' + cls);

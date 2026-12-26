@@ -44,6 +44,11 @@ class HtmlPageTest : BasePlatformTestCase() {
         assertTrue(Regex("""mdr\.restore\(0, 0\);\s*mdr\.markCurrent\(-1\);""").containsMatchIn(page("a\n", "b\n")))
     }
 
+    fun `test every page draws the overview strip of its changes`() {
+        val html = page("# Title\n", "# Other title\n")
+        assertTrue(html.contains("mdr.overview({added: ${HtmlPage.jsString("Added")}, removed: ${HtmlPage.jsString("Removed")}"))
+    }
+
     fun `test page without diagrams does not load mermaid`() {
         val html = page("# Title\n", "# Other title\n")
         assertFalse(html.contains("mdrDrawDiagrams("))

@@ -205,19 +205,20 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
         val sb = StringBuilder()
         when (options.mode) {
             ViewMode.SIDE_BY_SIDE -> {
+                val runStart = index != null && bounds.isRunStart(index)
                 sb.append("<div class=\"mdr-row blk-").append(status).append(moved).append("\"").append(idx).append(hidden(block)).append(">")
                 sb.append(
                     side(
                         "left", block.left, block.status, leftMarks(block), null, links, moveNote,
                         bounds = if (index == null) ContainerBounds.NONE else bounds.left[index],
-                        placeholderLabel = if (index != null && bounds.isRunStart(index) && moved.isEmpty()) options.labels.addedOnRight else null,
+                        placeholderLabel = if (runStart) options.labels.addedOnRight else null,
                     ),
                 )
                 sb.append(
                     side(
                         "right", block.right, block.status, rightMarks(block, withRemoved = false), changeNote(block, links), links, moveNote,
                         bounds = if (index == null) ContainerBounds.NONE else bounds.right[index],
-                        placeholderLabel = if (index != null && bounds.isRunStart(index) && moved.isEmpty()) options.labels.removedOnLeft else null,
+                        placeholderLabel = if (runStart) options.labels.removedOnLeft else null,
                     ),
                 )
                 sb.append("</div>\n")
@@ -456,8 +457,7 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
         fun plain(b: DiffBlock, status: DiffStatus) = b.status == status && b.movedFrom == null && b.movedTo == null
         val status = blocks[i].status
         if (status != DiffStatus.ADDED && status != DiffStatus.REMOVED) return false
-        if (!plain(blocks[i], status)) return false
-        return i == 0 || !plain(blocks[i - 1], status)
+        return plain(blocks[i], status) && (i == 0 || !plain(blocks[i - 1], status))
     }
 
     private class RenderBounds(

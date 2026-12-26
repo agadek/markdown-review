@@ -24,8 +24,9 @@ enum class BlockAction(val id: String) {
  * Which block buttons a page shows, which sides a double-click edits, and the stamp of the documents it was
  * rendered from.
  *
- * @property stamp the documents' `modificationStamp`s at render time, `left:right`; every click sends it back,
- *   so a click on a page older than the documents is refused instead of editing the wrong lines.
+ * @property stamp names the page: its view and the documents' `modificationStamp`s at render time,
+ *   `<view>:left:right`; every click sends it back, so a click on a page older than the documents is refused instead
+ *   of editing the wrong lines.
  * @property editLeft a double-click on a block of the left side opens its source for editing (FR-13).
  * @property editRight the same for the right side.
  */

@@ -28,6 +28,8 @@ diff window, so it works wherever the IDE shows a diff of an `.md` or `.adoc` fi
   a green background, and the other side keeps an empty placeholder of the same height. Inside changed blocks,
   individual words are highlighted: removed words struck through, added ones underlined. Each changed block's bar
   carries a glyph (`+` added, `−` removed, `~` modified, `⇅` moved), so the change type does not depend on color.
+  In a window narrower than about 800 pixels, where two columns get cramped, it shows the merged view instead and
+  says so above the page; **Show Side by Side** there keeps that window in two columns.
 - **Rendered (merged).** One column: removed words red and struck through, removed blocks red with a "removed"
   tag, added parts green. Handy for reading a large change quickly.
 - **Mermaid diagrams.** ` ```mermaid ` blocks are drawn as diagrams, offline, in the editor's light or dark theme.

@@ -57,6 +57,12 @@ class HtmlPageTest : BasePlatformTestCase() {
         assertTrue(html.contains("mdr.overview({added: ${HtmlPage.jsString("Added")}, removed: ${HtmlPage.jsString("Removed")}"))
     }
 
+    fun `test the hover toolbar has one-word labels and a fallback inside the block`() {
+        val html = page("# Title\n", "# Other title\n")
+        assertTrue(html.contains("editLabel: \"Edit\", sourceLabel: \"Source\", moreLabel: \"More\""))
+        assertTrue(html.contains(".mdr-hover.mdr-hover-inside"))
+    }
+
     fun `test page without diagrams does not load mermaid`() {
         val html = page("# Title\n", "# Other title\n")
         assertFalse(html.contains("mdrDrawDiagrams("))

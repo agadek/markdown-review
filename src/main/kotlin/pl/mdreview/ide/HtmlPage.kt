@@ -146,7 +146,8 @@ object HtmlPage {
             add(MarkdownReviewBundle.message("legend.hint.menu"))
         }.joinToString(" \u00B7 ")
         return "mdr.hints({legend: $legend, edit: ${text("hover.edit")}, source: ${text("hover.source", click)}, " +
-            "more: ${text("hover.more")}, added: ${text("legend.added")}, removed: ${text("legend.removed")}, " +
+            "more: ${text("hover.more")}, editLabel: ${text("hover.edit.label")}, sourceLabel: ${text("hover.source.label")}, " +
+            "moreLabel: ${text("hover.more.label")}, added: ${text("legend.added")}, removed: ${text("legend.removed")}, " +
             "modified: ${text("legend.modified")}, moved: ${text("legend.moved")}, " +
             "placeholder: ${text("legend.placeholder")}, hints: ${jsString(hints)}, dismiss: ${text("legend.dismiss")}});"
     }
@@ -452,17 +453,21 @@ object HtmlPage {
         .mdr-overview-removed { background: var(--mdr-removed-marker); }
         .mdr-overview-modified { background: var(--mdr-modified-marker); }
         .mdr-overview-moved { background: var(--mdr-moved-marker); }
-        /* The block toolbar that hover shows: edit source, go to source, more actions. */
+        /* The block toolbar that hover shows (edit source, go to source, more actions) and the hovered block's outline. */
         .mdr-hover {
-          position: absolute; top: 2px; inset-inline-end: 4px; z-index: 3; display: flex; gap: 2px; padding: 2px;
-          background: var(--mdr-button-bg); border: 1px solid var(--mdr-button-border); border-radius: 6px;
-          box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+          position: absolute; bottom: calc(100% - 2px); inset-inline-end: 4px; z-index: 3; display: flex; gap: 2px;
+          padding: 2px; background: var(--mdr-button-bg); border: 1px solid var(--mdr-button-border); border-radius: 6px;
+          box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18); font: 12px/1 var(--md-font);
         }
+        .mdr-hover.mdr-hover-inside { bottom: auto; top: 2px; }
         [data-side]:not(:hover) > .mdr-hover { display: none; }
+        [data-side]:hover:has(> .mdr-hover) { box-shadow: 0 0 0 1px var(--mdr-button-border); border-radius: 3px; }
         .mdr-hover button {
-          min-width: 22px; height: 20px; padding: 0 4px; border: 0; border-radius: 4px; background: transparent;
-          color: var(--mdr-button-fg); font: 12px/1 var(--md-mono-font, monospace); cursor: pointer;
+          display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; border: 0;
+          border-radius: 4px; background: transparent; color: var(--mdr-button-fg); font: inherit;
+          white-space: nowrap; cursor: pointer;
         }
+        .mdr-hover-icon { font-family: var(--md-mono-font, monospace); color: var(--md-muted); }
         .mdr-hover button:hover { background: var(--mdr-button-hover); }
         .mdr-hover button:focus-visible { outline: 2px solid var(--md-link); outline-offset: -2px; }
         .mdr-hover button[hidden] { display: none; }
@@ -551,7 +556,12 @@ object HtmlPage {
               var b = document.createElement('button');
               b.type = 'button';
               b.setAttribute('data-hover', spec[0]);
-              b.textContent = spec[1];
+              var icon = document.createElement('span');
+              icon.className = 'mdr-hover-icon';
+              icon.setAttribute('aria-hidden', 'true');
+              icon.textContent = spec[1];
+              b.appendChild(icon);
+              b.appendChild(document.createTextNode(hintText[spec[0] + 'Label']));
               b.title = hintText[spec[0]];
               b.setAttribute('aria-label', b.title);
               hover.appendChild(b);
@@ -559,17 +569,27 @@ object HtmlPage {
             return hover;
           }
           // One toolbar, moved into the block cell under the pointer; CSS hides it once the pointer leaves.
+          // The toolbar floats above the block, so it covers none of its text. Placed on each entry into a block,
+          // since the page may have scrolled since the toolbar last sat there.
           document.addEventListener('mouseover', function(e) {
             if (!hintText || editor || e.target.closest('.mdr-hover')) return;
             var cell = e.target.closest('[data-side][data-line]');
-            if (!cell || !cell.closest('[data-idx]') || cell.querySelector(':scope > .mdr-placeholder')) return;
+            if (!cell || (e.relatedTarget && cell.contains(e.relatedTarget))) return;
+            if (!cell.closest('[data-idx]') || cell.querySelector(':scope > .mdr-placeholder')) return;
             var bar = hoverBar();
-            if (bar.parentElement === cell) return;
-            bar.querySelector('[data-hover="edit"]').hidden = !editable(cell);
-            // In the merged view the revert and apply buttons sit in the same corner: keep left of them.
-            var buttons = document.querySelector('.mdr-sbs') ? null : cell.querySelector('.mdr-actions');
-            bar.style.right = buttons ? (buttons.offsetWidth + 8) + 'px' : '';
-            cell.appendChild(bar);
+            if (bar.parentElement !== cell) {
+              bar.querySelector('[data-hover="edit"]').hidden = !editable(cell);
+              cell.appendChild(bar);
+            }
+            // With no room above (the page top or the sticky column header) it sits in the block's top corner,
+            // where the merged view's revert and apply buttons are: then it keeps left of them.
+            var header = document.querySelector('.mdr-sbs-header');
+            var limit = header ? header.getBoundingClientRect().bottom : 0;
+            var inside = cell.getBoundingClientRect().top - bar.offsetHeight < limit;
+            var buttons = inside && !document.querySelector('.mdr-sbs') ? cell.querySelector('.mdr-actions') : null;
+            var right = buttons ? (buttons.offsetWidth + 8) + 'px' : '';
+            bar.classList.toggle('mdr-hover-inside', inside);
+            bar.style.right = right;
           });
           function closeEditor() {
             if (!editor) return;

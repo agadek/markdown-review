@@ -344,7 +344,8 @@ img.mdr-img-missing { min-width: 4em; min-height: 2em; background: var(--mdr-cod
   column-gap: var(--mdr-gap);
 }
 .mdr-sbs-header {
-  position: sticky; top: 0; z-index: 2;
+  /* Above the raised hover toolbar (z-index 3) while the page scrolls under the header. */
+  position: sticky; top: 0; z-index: 4;
   background: var(--mdr-bg);
   border-bottom: 1px solid var(--mdr-border);
   padding: 0.3em 0;

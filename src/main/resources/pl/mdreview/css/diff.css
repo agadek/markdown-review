@@ -355,6 +355,32 @@ img.mdr-img-missing { min-width: 4em; min-height: 2em; background: var(--mdr-cod
   min-height: 1.6em;
   background: var(--mdr-placeholder-bg);
   border-radius: 3px;
+  box-sizing: border-box;
+}
+/*
+ * The gap takes the colour of what happened on the other side: green stripes where a block was added on the
+ * right, red where one was removed on the left, purple for a move. The first gap of a run carries a label.
+ */
+.mdr-sbs .mdr-row.blk-added   > .mdr-side > .mdr-placeholder { --mdr-gap-color: var(--mdr-added-marker); }
+.mdr-sbs .mdr-row.blk-removed > .mdr-side > .mdr-placeholder { --mdr-gap-color: var(--mdr-removed-marker); }
+.mdr-sbs .mdr-row.mdr-moved   > .mdr-side > .mdr-placeholder { --mdr-gap-color: var(--mdr-moved-marker); }
+.mdr-sbs .mdr-row > .mdr-side > .mdr-placeholder {
+  background: repeating-linear-gradient(-45deg, transparent 0 6px,
+    color-mix(in srgb, var(--mdr-gap-color, var(--mdr-muted)) 35%, transparent) 6px 7px);
+  border: 1px dashed color-mix(in srgb, var(--mdr-gap-color, var(--mdr-muted)) 60%, transparent);
+  display: flex; justify-content: center; align-items: flex-start;
+}
+.mdr-sbs .mdr-placeholder-label {
+  position: sticky; top: 2.2em;
+  margin: 0.25em 0.5em;
+  padding: 0 0.6em;
+  border-radius: 3px;
+  background: var(--mdr-bg);
+  color: var(--mdr-muted);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 0.8em; line-height: 1.6;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(100% - 1em);
+  user-select: none;
 }
 
 /* ---------- Mermaid diagrams ---------- */

@@ -49,8 +49,8 @@ diff window, so it works wherever the IDE shows a diff of an `.md` or `.adoc` fi
 The viewers work in the Commit window (Show Diff, Ctrl+D), in file history, when comparing with a branch and in pull
 request windows. Compare any two files with **Compare Rendered Files...** from the project view context menu or the
 Tools menu. F7 and Shift+F7, or the Previous and Next Change buttons on the toolbar, move between changes; the strip
-on the right edge marks where every change is, and the status bar counts them by type. Ctrl/Cmd+click on a block
-opens its source in the editor.
+on the right edge marks where every change is and which part is on screen, a pill says where the changes are while
+none is on screen, and the status bar counts them by type. Ctrl/Cmd+click on a block opens its source in the editor.
 
 **Show Rendered Diff** in the context menu of a Git log commit's changed files, of file history and of the Commit
 window opens the selected Markdown or AsciiDoc changes in the rendered viewer, even when diffs open with the text

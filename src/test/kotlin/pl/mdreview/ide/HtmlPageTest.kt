@@ -55,6 +55,10 @@ class HtmlPageTest : BasePlatformTestCase() {
     fun `test every page draws the overview strip of its changes`() {
         val html = page("# Title\n", "# Other title\n")
         assertTrue(html.contains("mdr.overview({added: ${HtmlPage.jsString("Added")}, removed: ${HtmlPage.jsString("Removed")}"))
+        // The pill shown while no change is on screen.
+        assertTrue(html.contains("one: ${HtmlPage.jsString("1 change")}, many: ${HtmlPage.jsString("{0} changes")}, " +
+            "below: ${HtmlPage.jsString("below \u2193")}, above: ${HtmlPage.jsString("above \u2191")}});"))
+        assertTrue(html.contains(".mdr-overview-thumb"))
     }
 
     fun `test the hover toolbar has one-word labels and a fallback inside the block`() {

@@ -16,7 +16,9 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 - **First-run tip:** the first rendered diff shows a one-time balloon that names the
   shortcuts for the next and previous change, and offers to open the text diff by default or the settings.
 - **See where the changes are:** an overview strip on the right edge of the rendered view marks every change in its
-  color, like the editor's error stripe. Click a mark to jump to that change; its tooltip names the change type.
+  color, like the editor's error stripe, with a thumb for the part on screen. Click a mark to jump to that change; its
+  tooltip names the change type. While no change is on screen, a small pill such as "1 change · below ↓" says where
+  they are, and clicking it jumps to the next one.
 - **Previous Change and Next Change on the toolbar,** with their shortcuts (F7 / Shift+F7 by default) in the tooltip.
 - **Change summary in the status bar:** next to "Change 3 of 7" it counts what changed, for example "2 added · 1
   removed · 3 modified · 1 moved". A moved block counts once, not as a removal plus an addition.

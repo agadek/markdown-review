@@ -20,12 +20,15 @@ import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.ui.components.JBLabel
 import com.intellij.ui.jcef.JBCefApp
+import com.intellij.util.ui.UIUtil
 import pl.mdreview.api.BlockInfo
 import pl.mdreview.api.BlockStatus
 import pl.mdreview.api.DocumentFormat
 import pl.mdreview.api.RenderedDiff
 import pl.mdreview.api.ViewMode
+import javax.swing.JButton
 import javax.swing.JComponent
 import javax.swing.JPanel
 
@@ -111,6 +114,38 @@ class RenderedDiffViewerTest : BasePlatformTestCase() {
         )
         assertEquals(listOf("2 added", "1 modified", "1 moved"), RenderedDiffViewer.changeSummary(changes))
         assertEmpty(RenderedDiffViewer.changeSummary(emptyList()))
+    }
+
+    fun `test a file over the size limit shows its size and renders anyway on request`() {
+        val settings = MarkdownReviewSettings.getInstance()
+        val lines = settings.largeFileLines
+        settings.largeFileLines = 3
+        try {
+            val request = SimpleDiffRequest("test", content("old.md", "# A\n\none\n\ntwo\n"), content("new.md", "# A\n\none\n\nthree\n"), "old", "new")
+            val (viewer, view) = open(request, ViewMode.SIDE_BY_SIDE)
+            waitFor { UIUtil.findComponentOfType(viewer.component, EmptyStatePanel::class.java) != null }
+            val notice = UIUtil.findComponentOfType(viewer.component, EmptyStatePanel::class.java)!!
+            assertEquals("File too large to render", notice.titleLabel.text)
+            val details = UIUtil.findComponentsOfType(notice, JBLabel::class.java).map { it.text.orEmpty() }
+            assertTrue(details.toString(), details.any { it.contains("Left: 6 lines, 1 KB") && it.contains("Right: 6 lines, 1 KB") })
+            assertTrue(details.toString(), details.any { it.contains("Limit: 3 lines") })
+            assertEmpty(view.shown)
+
+            UIUtil.findComponentsOfType(notice, JButton::class.java).single { it.text == "Render Anyway" }.doClick()
+            waitFor { view.shown.isNotEmpty() }
+        } finally {
+            settings.largeFileLines = lines
+        }
+    }
+
+    fun `test a failed render says what failed and offers a retry`() {
+        val request = SimpleDiffRequest("test", content("old.md", "old\n"), content("new.md", "new\n"), "old", "new")
+        val (viewer, _) = open(request, ViewMode.SIDE_BY_SIDE)
+        val notice = viewer.createErrorNotice(IllegalStateException("unclosed table at line 214"))
+        assertEquals("Could not render this diff", notice.titleLabel.text)
+        val details = UIUtil.findComponentsOfType(notice, JBLabel::class.java).map { it.text.orEmpty() }
+        assertTrue(details.toString(), details.contains("IllegalStateException: unclosed table at line 214"))
+        assertTrue(UIUtil.findComponentsOfType(notice, JButton::class.java).any { it.text == "Retry" })
     }
 
     fun `test AsciiDoc waits for the renderer before the first render`() {

@@ -613,7 +613,7 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
             BlockKind.ALERT -> {
                 // An AsciiDoc admonition paragraph: one block holding the type title and the body.
                 val inline = markedHtml(parts, marks, htmlLinks, side)
-                val title = alertType(block)?.let { "<p class=\"mdr-alert-title\">" + escape(alertTitle(it)) + "</p>" }.orEmpty()
+                val title = alertType(block)?.let { "<p class=\"mdr-alert-title\">$ALERT_ICON" + escape(alertTitle(it)) + "</p>" }.orEmpty()
                 "<div class=\"$cls${noteClass(note)}\"${noteAttributes(note)}>$title" +
                     "<div class=\"mdr-alert-body\">$inline</div></div>"
             }
@@ -905,7 +905,7 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
             // The title is the alert type and nothing else: a change is the type note, not a word diff, so the
             // title keeps its own color instead of alert-colored text on a red or green word mark.
             "<p class=\"$cls mdr-alert-title${noteClass(note)}\"${noteAttributes(note)}>" +
-                "<span class=\"mdr-alert-icon\" aria-hidden=\"true\"></span>" + escape(block.plainText) + "</p>"
+                ALERT_ICON + escape(block.plainText) + "</p>"
         }
         BlockKind.FOOTNOTE -> {
             val label = block.label.orEmpty()
@@ -1065,6 +1065,9 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
 
         private val FRAME_CONTAINERS = setOf("example", "sidebar", "quote", "verse", "open", ADMONITION)
         private val ALERT_TYPES = setOf("note", "tip", "important", "warning", "caution")
+
+        /** The empty span before an alert title that the stylesheet draws the type icon in. */
+        private const val ALERT_ICON = "<span class=\"mdr-alert-icon\" aria-hidden=\"true\"></span>"
 
         /** AsciiDoc-only kinds; they always use the AsciiDoc block markup. */
         private val ASCIIDOC_ONLY_KINDS = setOf(

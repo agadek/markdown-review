@@ -550,7 +550,7 @@ class DiffHtmlRendererTest {
             val html = renderAdoc(left, right, mode)
             val sides = if (mode == ViewMode.SIDE_BY_SIDE) 2 else 1
             assertEquals(sides, Regex("mdr-container-admonition").findAll(html).count(), mode.name)
-            assertContains(html, "<p class=\"mdr-alert-title\">Note</p>", message = mode.name)
+            assertContains(html, "<p class=\"mdr-alert-title\"><span class=\"mdr-alert-icon\" aria-hidden=\"true\"></span>Note</p>", message = mode.name)
             assertContains(html, "<div class=\"mdr-alert-body\">The body ", message = mode.name)
             assertContains(html, "<del class=\"mdr-del\">by default</del>", message = mode.name)
             assertContains(html, "<ins class=\"mdr-ins\">unless enabled</ins>", message = mode.name)

@@ -72,6 +72,8 @@ A `<details>` element spanning several Markdown blocks is rendered as `<details 
 | `<del class="mdr-del">` | Removed fragment (stronger red), struck through in both views. In the side-by-side view `del` is on the left and `ins` on the right; in the merged view they sit next to each other: `del` first, then `ins`. |
 | `mdr-ws` | Whitespace-only change visible in the render (e.g. hard line break). |
 | `mdr-ws-break` | Together with `mdr-ws`: empty `span` before `<br>`, draws a ↵ symbol. |
+| `mdr-code-nowrap` | Inline `code` of at most 30 characters: never wraps, so a short command moves to the next line whole. |
+| `mdr-nowrap` | `span` in longer inline `code` around a word with a hyphen (`-f`, `--force`), so the code only breaks at spaces and at the `<wbr>` after a slash. |
 | `mdr-link-changed` | On `<a>`: same text, different URL. Old address in `title`. |
 | `mdr-img-changed` | On `<img>`: changed `src`/`alt`/`title`. |
 | `mdr-img-missing` | On an `<img>` whose file was not found (reserves space). |

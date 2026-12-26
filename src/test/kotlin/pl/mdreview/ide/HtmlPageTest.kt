@@ -41,6 +41,8 @@ class HtmlPageTest : BasePlatformTestCase() {
         assertTrue(Regex("""mdrDrawDiagrams\('\w+', 0, \{added: """).containsMatchIn(html))
         assertTrue(html.contains("{added: " + HtmlPage.jsString("{0} added") + ", "))
         assertTrue(html.contains("title: \"In the drawing:\""))
+        // "Show source changes" moves into the summary band as a button.
+        assertTrue(html.contains("mdr-diagram-toggle"))
     }
 
     fun `test a re-rendered page restores the scroll offset inside the block and the current change`() {

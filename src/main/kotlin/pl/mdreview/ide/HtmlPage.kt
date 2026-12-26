@@ -429,6 +429,20 @@ object HtmlPage {
               part.textContent = labels[kind].replace('{0}', count[kind]);
               line.appendChild(part);
             });
+            // "Show source changes" moves into the band, as a button that opens the row's details.
+            var source = row.querySelector(':scope > details.mdr-mermaid-source');
+            if (source) {
+              var toggle = document.createElement('button');
+              toggle.type = 'button';
+              toggle.className = 'mdr-diagram-toggle';
+              toggle.textContent = source.querySelector('summary').textContent;
+              function sync() { toggle.setAttribute('aria-expanded', String(source.open)); }
+              toggle.addEventListener('click', function() { source.open = !source.open; });
+              source.addEventListener('toggle', sync);
+              sync();
+              line.appendChild(toggle);
+              row.classList.add('mdr-mermaid-banded');
+            }
             row.insertBefore(line, row.firstChild);
           });
         }

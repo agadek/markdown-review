@@ -385,7 +385,7 @@ class RenderedDiffViewer(
             currentChange < 0 -> MarkdownReviewBundle.message("status.changes", changes.size)
             else -> MarkdownReviewBundle.message("status.change.of", currentChange + 1, changes.size)
         }
-        statusLabel.text = listOf(position).plus(changeSummary(changes)).joinToString(" \u00B7 ")
+        statusLabel.text = (listOf(position) + changeSummary(changes)).joinToString(" \u00B7 ")
     }
 
     private fun goToChange(index: Int) {

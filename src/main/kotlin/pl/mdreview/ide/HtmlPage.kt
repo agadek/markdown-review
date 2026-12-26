@@ -476,8 +476,9 @@ object HtmlPage {
               strip.addEventListener('click', function(e) {
                 var tick = e.target.closest('[data-goto]');
                 if (!tick) return;
-                mdr.goTo(tick.getAttribute('data-goto'));
-                mdrSend('goto|' + tick.getAttribute('data-goto'));
+                var idx = tick.getAttribute('data-goto');
+                mdr.goTo(idx);
+                mdrSend('goto|' + idx);
               });
               // Diagrams, formulas, images and folds change the page's height after the first layout.
               var pending = null;

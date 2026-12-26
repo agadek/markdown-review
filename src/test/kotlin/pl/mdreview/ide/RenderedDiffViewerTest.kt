@@ -21,6 +21,7 @@ import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.ui.jcef.JBCefApp
+import pl.mdreview.api.BlockInfo
 import pl.mdreview.api.BlockStatus
 import pl.mdreview.api.DocumentFormat
 import pl.mdreview.api.RenderedDiff
@@ -100,7 +101,7 @@ class RenderedDiffViewerTest : BasePlatformTestCase() {
 
     fun `test the status counts each kind of change and a move once`() {
         fun block(idx: Int, status: BlockStatus, movedFrom: Int? = null, movedTo: Int? = null) =
-            pl.mdreview.api.BlockInfo(idx, status, null, null, movedFrom = movedFrom, movedTo = movedTo)
+            BlockInfo(idx, status, null, null, movedFrom = movedFrom, movedTo = movedTo)
         val changes = listOf(
             block(1, BlockStatus.ADDED),
             block(2, BlockStatus.ADDED),

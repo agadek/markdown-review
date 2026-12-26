@@ -373,15 +373,20 @@ img.mdr-img-missing { min-width: 4em; min-height: 2em; background: var(--mdr-cod
   border: 1px dashed color-mix(in srgb, var(--mdr-gap-color, var(--mdr-muted)) 60%, transparent);
   display: flex; justify-content: center; align-items: flex-start;
 }
+/*
+ * The label is a solid pill on the page background, outlined and lettered in the gap's colour, so it reads over the
+ * stripes in any theme. The text is the colour mixed toward the page text: darker in light themes, lighter in dark.
+ */
 .mdr-sbs .mdr-placeholder-label {
   position: sticky; top: 2.2em;
   margin: 0.25em 0.5em;
   padding: 0 0.6em;
-  border-radius: 3px;
+  border: 1px solid var(--mdr-gap-color, var(--mdr-border));
+  border-radius: 4px;
   background: var(--mdr-bg);
-  color: var(--mdr-muted);
+  color: color-mix(in srgb, var(--mdr-gap-color, var(--mdr-muted)) 45%, var(--mdr-fg));
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  font-size: 0.8em; line-height: 1.6;
+  font-size: 0.8em; font-weight: 600; line-height: 1.6;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(100% - 1em);
   user-select: none;
 }

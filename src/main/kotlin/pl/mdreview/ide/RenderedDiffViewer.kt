@@ -209,7 +209,6 @@ class RenderedDiffViewer(
     }
 
     private fun showResult(result: RenderResult) {
-        statusLabel.icon = null
         when (result) {
             is RenderResult.Done -> show(result.rendered)
             RenderResult.TooLarge -> showNotice(createLargeFileNotice(), MarkdownReviewBundle.message("status.too.large"))
@@ -223,6 +222,7 @@ class RenderedDiffViewer(
         changes = emptyList()
         currentChange = -1
         root.showContent(notice)
+        statusLabel.icon = null
         statusLabel.text = status
     }
 

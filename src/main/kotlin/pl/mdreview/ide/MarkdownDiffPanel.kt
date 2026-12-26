@@ -145,6 +145,7 @@ class MarkdownDiffPanel(parent: Disposable, private val onSourceClick: (side: St
                     val line = parts.getOrNull(2)?.toIntOrNull()
                     if (line != null) onSourceClick(parts[1], line)
                 }
+                "legend" -> onEdt { MarkdownReviewSettings.getInstance().showLegend = false }
             }
             null
         }
@@ -165,7 +166,7 @@ class MarkdownDiffPanel(parent: Disposable, private val onSourceClick: (side: St
         browser.loadHTML(
             HtmlPage.build(
                 diff, query.inject("msg"), topIdx, settings.loadRemoteImages, actions, settings.renderMath,
-                UserStylesheet.load(settings.customCssPath), topOffset, currentIdx,
+                UserStylesheet.load(settings.customCssPath), topOffset, currentIdx, settings.showLegend,
             ),
         )
     }

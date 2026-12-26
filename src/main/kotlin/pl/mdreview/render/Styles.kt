@@ -63,10 +63,9 @@ table.mdr-trow td { border-top-width: 0; }
 tr.mdr-block::before { content: none; display: none; }
 .mdr-sbs .mdr-side > table.mdr-trow { height: 100%; }
 
-.mdr-fence { margin-top: 0.4em; padding: 0.1em 0.8em; background: var(--mdr-code-bg); color: var(--mdr-muted);
+.mdr-fence { margin-top: 0.4em; padding: 0.1em 0.8em 0.1em 1.85em; background: var(--mdr-code-bg); color: var(--mdr-muted);
   font-family: var(--mdr-mono); font-size: 0.75em; border-radius: 4px 4px 0 0; }
 .mdr-fence.mdr-block::before, .mdr-codeline.mdr-block::before { top: 0; bottom: 0; width: 1.4em; padding-top: 0; font-size: 0.85em; line-height: 1.45; }
-.mdr-fence { padding-left: 1.85em; }
 .mdr-codeline { padding: 0; }
 /* Room on the left of every code line for the change glyph, so changed and unchanged lines stay aligned. */
 .mdr-codeline > pre { margin: 0 !important; border-radius: 0; padding-top: 0; padding-bottom: 0; padding-left: 1.55em; }

@@ -110,7 +110,7 @@ class RenderedDiffViewerTest : BasePlatformTestCase() {
             waitFor { UIUtil.findComponentOfType(viewer.component, EmptyStatePanel::class.java) != null }
             val notice = UIUtil.findComponentOfType(viewer.component, EmptyStatePanel::class.java)!!
             assertEquals("File too large to render", notice.titleLabel.text)
-            val details = UIUtil.findComponentsOfType(notice, JBLabel::class.java).map { it.text }
+            val details = UIUtil.findComponentsOfType(notice, JBLabel::class.java).map { it.text.orEmpty() }
             assertTrue(details.toString(), details.any { it.contains("Left: 6 lines, 1 KB") && it.contains("Right: 6 lines, 1 KB") })
             assertTrue(details.toString(), details.any { it.contains("Limit: 3 lines") })
             assertEmpty(view.shown)
@@ -127,7 +127,7 @@ class RenderedDiffViewerTest : BasePlatformTestCase() {
         val (viewer, _) = open(request, ViewMode.SIDE_BY_SIDE)
         val notice = viewer.createErrorNotice(IllegalStateException("unclosed table at line 214"))
         assertEquals("Could not render this diff", notice.titleLabel.text)
-        val details = UIUtil.findComponentsOfType(notice, JBLabel::class.java).map { it.text }
+        val details = UIUtil.findComponentsOfType(notice, JBLabel::class.java).map { it.text.orEmpty() }
         assertTrue(details.toString(), details.contains("IllegalStateException: unclosed table at line 214"))
         assertTrue(UIUtil.findComponentsOfType(notice, JButton::class.java).any { it.text == "Retry" })
     }

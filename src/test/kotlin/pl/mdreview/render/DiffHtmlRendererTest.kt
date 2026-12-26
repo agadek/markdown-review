@@ -161,6 +161,16 @@ class DiffHtmlRendererTest {
     }
 
     @Test
+    fun `long code lines wrap instead of scrolling one line at a time`() {
+        val css = DiffHtmlRenderer().css()
+        val rule = Regex("""(?m)^\.mdr-codeline > pre \{ overflow-x: visible;[^}]*}""").find(css)?.value.orEmpty()
+        assertContains(rule, "white-space: pre-wrap;")
+        assertContains(rule, "overflow-wrap: anywhere;")
+        // Continuation lines are indented, so a wrapped line does not read as two lines.
+        assertContains(css, ".mdr-codeline > pre .mdr-line { padding-left: calc(0.8em + 2ch); text-indent: -2ch; }")
+    }
+
+    @Test
     fun `bare urls become links`() {
         val html = render("See https://example.com/a here", "See https://example.com/b here")
         assertContains(html, "<a rel=\"nofollow\" href=\"https://example.com/a\">https://example.com/<del class=\"mdr-del\">a</del></a>")

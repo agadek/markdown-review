@@ -173,6 +173,27 @@ html, body {
 .mdr-alert-warning { --mdr-alert: var(--mdr-alert-warning); }
 .mdr-alert-caution { --mdr-alert: var(--mdr-alert-caution); }
 .mdr-root p.mdr-alert-title { color: var(--mdr-alert); font-weight: 600; }
+/* The type icon before the title, as GitHub draws it; the shape tells the type apart without color. */
+.mdr-alert-icon::before { display: inline-block; width: 1.3em; font-style: normal; font-weight: 700; }
+.mdr-alert-note .mdr-alert-icon::before { content: "\24D8"; }
+.mdr-alert-tip .mdr-alert-icon::before { content: "\2713"; }
+.mdr-alert-important .mdr-alert-icon::before { content: "\2757\FE0E"; }
+.mdr-alert-warning .mdr-alert-icon::before { content: "\26A0\FE0E"; }
+.mdr-alert-caution .mdr-alert-icon::before { content: "\2715"; }
+/* A changed type: a small pill after the title on the same line, not a second line under it. */
+.mdr-root p.mdr-alert-title.mdr-meta-changed::after {
+  display: inline-block;
+  margin-left: 0.6em;
+  padding: 0 0.6em;
+  vertical-align: 1px;
+  font-size: 0.75em;
+  font-weight: 400;
+  font-style: normal;
+  line-height: 1.6;
+  background: var(--mdr-code-bg);
+  border: 1px solid var(--mdr-border);
+  border-radius: 10px;
+}
 
 /* Footnote definitions: label, then the text; references are superscript links */
 .mdr-footnote { display: flex; gap: 0.5em; font-size: 0.9em; }
@@ -334,6 +355,32 @@ img.mdr-img-missing { min-width: 4em; min-height: 2em; background: var(--mdr-cod
   min-height: 1.6em;
   background: var(--mdr-placeholder-bg);
   border-radius: 3px;
+  box-sizing: border-box;
+}
+/*
+ * The gap takes the colour of what happened on the other side: green stripes where a block was added on the
+ * right, red where one was removed on the left, purple for a move. The first gap of a run carries a label.
+ */
+.mdr-sbs .mdr-row.blk-added   > .mdr-side > .mdr-placeholder { --mdr-gap-color: var(--mdr-added-marker); }
+.mdr-sbs .mdr-row.blk-removed > .mdr-side > .mdr-placeholder { --mdr-gap-color: var(--mdr-removed-marker); }
+.mdr-sbs .mdr-row.mdr-moved   > .mdr-side > .mdr-placeholder { --mdr-gap-color: var(--mdr-moved-marker); }
+.mdr-sbs .mdr-row > .mdr-side > .mdr-placeholder {
+  background: repeating-linear-gradient(-45deg, transparent 0 6px,
+    color-mix(in srgb, var(--mdr-gap-color, var(--mdr-muted)) 35%, transparent) 6px 7px);
+  border: 1px dashed color-mix(in srgb, var(--mdr-gap-color, var(--mdr-muted)) 60%, transparent);
+  display: flex; justify-content: center; align-items: flex-start;
+}
+.mdr-sbs .mdr-placeholder-label {
+  position: sticky; top: 2.2em;
+  margin: 0.25em 0.5em;
+  padding: 0 0.6em;
+  border-radius: 3px;
+  background: var(--mdr-bg);
+  color: var(--mdr-muted);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 0.8em; line-height: 1.6;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(100% - 1em);
+  user-select: none;
 }
 
 /* ---------- Mermaid diagrams ---------- */
@@ -368,6 +415,43 @@ details.mdr-mermaid-source > summary {
 }
 .mdr-mermaid-row:has(> details.mdr-mermaid-source[open]) > .mdr-side,
 .mdr-mermaid-row:has(> details.mdr-mermaid-source[open]) > .mdr-mermaid-pair { display: none; }
+/*
+ * A changed diagram or formula has a caption over each drawing (.mdr-drawing-caption: "Before", "After").
+ * After drawing, the page script marks the differences inside the SVGs (.mdr-shape-added on the new drawing,
+ * .mdr-shape-removed on the old one, .mdr-shape-changed on both) and puts a .mdr-diagram-summary line
+ * first in the row. Mermaid's own styles use id selectors, so the outlines need !important.
+ */
+.mdr-drawing-caption {
+  margin: 0.3em 0 0;
+  color: var(--mdr-muted);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 0.75em; font-weight: 600;
+  letter-spacing: 0.06em; text-transform: uppercase;
+}
+.mdr-sbs .mdr-mermaid-row > .mdr-diagram-summary { grid-column: 1 / -1; }
+.mdr-diagram-summary {
+  display: flex; flex-wrap: wrap; gap: 0.3em 0.9em;
+  margin: 2px 0;
+  font-size: 0.85em;
+  color: var(--mdr-muted);
+}
+.mdr-diagram-summary > [class^="mdr-diagram-summary-"] { font-weight: 600; }
+.mdr-diagram-summary-added   { color: var(--mdr-added-marker); }
+.mdr-diagram-summary-removed { color: var(--mdr-removed-marker); }
+.mdr-diagram-summary-changed { color: var(--mdr-modified-marker); }
+.mdr-mermaid-svg .mdr-shape-added :is(rect, circle, ellipse, polygon, path, line),
+.mdr-mermaid-svg path.mdr-shape-added {
+  stroke: var(--mdr-added-marker) !important; stroke-width: 3px !important;
+}
+.mdr-mermaid-svg .mdr-shape-removed :is(rect, circle, ellipse, polygon, path, line),
+.mdr-mermaid-svg path.mdr-shape-removed {
+  stroke: var(--mdr-removed-marker) !important; stroke-width: 3px !important; stroke-dasharray: 6 3 !important;
+}
+.mdr-mermaid-svg .mdr-shape-changed :is(rect, circle, ellipse, polygon, path, line) {
+  stroke: var(--mdr-modified-marker) !important; stroke-width: 3px !important;
+}
+.mdr-mermaid-svg text.mdr-shape-added   { fill: var(--mdr-added-marker) !important; font-weight: 700; }
+.mdr-mermaid-svg text.mdr-shape-removed { fill: var(--mdr-removed-marker) !important; text-decoration: line-through; }
 /* In the merged view the old drawing is dimmed instead of struck through. */
 .mdr-merged .mdr-mermaid-old .mdr-mermaid.mdr-removed { text-decoration: none; }
 .mdr-merged .mdr-mermaid-old .mdr-mermaid-svg { opacity: 0.6; }

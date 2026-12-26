@@ -15,6 +15,11 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
   Got It hides it; Settings | Tools | Markdown Review brings it back.
 - **First-run tip:** the first rendered diff shows a one-time balloon that names the
   shortcuts for the next and previous change, and offers to open the text diff by default or the settings.
+- **See where the changes are:** an overview strip on the right edge of the rendered view marks every change in its
+  color, like the editor's error stripe. Click a mark to jump to that change; its tooltip names the change type.
+- **Previous Change and Next Change on the toolbar,** with their shortcuts (F7 / Shift+F7 by default) in the tooltip.
+- **Change summary in the status bar:** next to "Change 3 of 7" it counts what changed, for example "2 added · 1
+  removed · 3 modified · 1 moved". A moved block counts once, not as a removal plus an addition.
 
 ### Changed
 
@@ -24,6 +29,31 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 - **Shorter settings page:** the options most people change come first; Mermaid, math, remote images, the pairing
   threshold and the custom stylesheet moved to a collapsed **Advanced** section, which opens by itself when one of
   them was changed. The AsciiDoc status line now sits next to the format checkboxes.
+- **Labelled gaps in the side-by-side view:** the empty space opposite an added, removed or moved block is now striped
+  and outlined in that change's colour, and the first gap of a run says where the block went ("Added on the right →",
+  "← Removed on the left"), so a gap no longer looks like a rendering glitch.
+- **Clearer notices in place of the rendered view:** a file over the size limit now shows each side's actual size, a
+  **Render Anyway** button for that window and a link to the limit in Settings. A runtime without JCEF and the AsciiDoc
+  renderer starting up get the same centered notice, the latter with a spinner. While a page re-renders after an edit,
+  the status shows "Updating...".
+- **Changed alert types read cleanly:** when a `> [!NOTE]` becomes `> [!WARNING]`, both titles keep their own color
+  instead of alert-colored text on a red or green word mark, which was hard to read. The change shows as one small
+  "Note → Warning" pill after the new title instead of a second line under it. Alert titles also get GitHub's type
+  icons.
+- **Changed diagrams show what changed:** in a changed Mermaid diagram, nodes, edges, actors and messages that were
+  added, removed or relabelled are outlined in green, red (dashed) or blue, a line above the diagram counts them, and
+  the two drawings are captioned "Before" and "After".
+
+### Fixed
+
+- **Changes at the end of long code lines are visible:** each code line used to scroll on its own, so a change past
+  the edge of the column did not show, and the two sides scrolled separately. Long code lines now wrap, with the
+  continuation indented.
+- **A failed render no longer leaves "Rendering..." forever:** the viewer says what failed and offers **Retry** and
+  **Open Text Viewer**.
+- **The view no longer jumps when it re-renders:** after an edit, a settings change or a theme switch, the rendered
+  view comes back at the same line instead of the top of the block, inside long tables and code blocks too, and the
+  change F7 last selected stays outlined.
 
 ## [1.5.0] - 2026-12-11
 

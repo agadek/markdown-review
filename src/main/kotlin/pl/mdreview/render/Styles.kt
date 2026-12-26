@@ -69,6 +69,12 @@ tr.mdr-block::before { content: none; display: none; }
 .mdr-codeline { padding: 0; }
 /* Room on the left of every code line for the change glyph, so changed and unchanged lines stay aligned. */
 .mdr-codeline > pre { margin: 0 !important; border-radius: 0; padding-top: 0; padding-bottom: 0; padding-left: 1.55em; }
+/*
+ * Each code line is its own block, so a long line would scroll on its own and could hide a change past the edge,
+ * with the other side scrolled differently. Long lines wrap instead, with continuations indented by two columns.
+ */
+.mdr-codeline > pre { overflow-x: visible; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mdr-codeline > pre .mdr-line { padding-left: calc(0.8em + 2ch); text-indent: -2ch; }
 .mdr-codeline.mdr-added > pre, .mdr-codeline.mdr-removed > pre { background: transparent; }
 .mdr-fm-line > pre { color: var(--mdr-muted); }
 

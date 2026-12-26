@@ -34,6 +34,21 @@ class DiffHtmlRendererTest {
     }
 
     @Test
+    fun `a changed diagram captions the old drawing Before and the new one After in both views`() {
+        val old = "```mermaid\nflowchart LR\n    A --> B\n```\n"
+        val new = old.replace("B", "C")
+        val caption = { text: String -> "<div class=\"mdr-drawing-caption\">$text</div>" }
+        val sbs = render(old, new)
+        assertContains(sbs, "data-side=\"left\" data-line=\"0\">" + caption("Before"))
+        assertContains(sbs, "data-side=\"right\" data-line=\"0\">" + caption("After"))
+        val merged = render(old, new, RenderOptions(mode = ViewMode.MERGED))
+        assertContains(merged, "<div class=\"mdr-mermaid-old\">" + caption("Before"))
+        assertTrue(merged.indexOf(caption("After")) > merged.indexOf(caption("Before")), merged)
+        // An unchanged diagram has no captions.
+        assertFalse("mdr-drawing-caption" in render(old, old))
+    }
+
+    @Test
     fun `modified words are marked on each side`() {
         val html = render("The quick brown fox.", "The quick red fox.")
         assertContains(html, "<p>The quick <del class=\"mdr-del\">brown</del> fox.</p>")

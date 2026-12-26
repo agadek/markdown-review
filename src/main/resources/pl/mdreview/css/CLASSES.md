@@ -92,6 +92,9 @@ A `<details>` element spanning several Markdown blocks is rendered as `<details 
 | `mdr-mermaid-drawn` / `mdr-mermaid-failed` | on `.mdr-mermaid`, added by the page script | Drawn: the source is hidden. Failed: the source stays visible under a `.mdr-mermaid-error` with Mermaid's message. |
 | `mdr-mermaid-row` | `.mdr-row` (side by side) or `.mdr-item` (merged) of a changed diagram | Starts with `details.mdr-mermaid-source`. In the merged view the drawings sit in `.mdr-mermaid-pair`: `.mdr-mermaid-old` (the old one, dimmed), then the new one. |
 | `mdr-mermaid-source` | `details` with a `summary` ("Show source changes") | Its `.mdr-mermaid-lines` hold the source line diff as nested rows or items without `data-idx`. While open, the drawings are hidden. The page script opens it when a drawing fails. |
+| `mdr-drawing-caption` | `div` before each drawing of a changed diagram or block formula | "Before" over the old drawing, "After" over the new one, in both views. |
+| `mdr-diagram-summary` | `div`, first in a `.mdr-mermaid-row`, added by the page script | "In the drawing:" and one `span.mdr-diagram-summary-added`, `-removed` or `-changed` per kind of change, each with its count. |
+| `mdr-shape-added`, `mdr-shape-removed`, `mdr-shape-changed` | SVG elements inside `.mdr-mermaid-svg`, added by the page script | A node, edge, actor or message only in the new drawing (added), only in the old one (removed), or a node whose text changed (changed, on both). Drawn as a coloured outline; removed ones are dashed. |
 
 ## Moved blocks
 

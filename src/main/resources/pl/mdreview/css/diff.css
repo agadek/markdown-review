@@ -332,6 +332,43 @@ details.mdr-mermaid-source > summary {
 }
 .mdr-mermaid-row:has(> details.mdr-mermaid-source[open]) > .mdr-side,
 .mdr-mermaid-row:has(> details.mdr-mermaid-source[open]) > .mdr-mermaid-pair { display: none; }
+/*
+ * A changed diagram or formula has a caption over each drawing (.mdr-drawing-caption: "Before", "After").
+ * After drawing, the page script marks the differences inside the SVGs (.mdr-shape-added on the new drawing,
+ * .mdr-shape-removed on the old one, .mdr-shape-changed on both) and puts a .mdr-diagram-summary line
+ * first in the row. Mermaid's own styles use id selectors, so the outlines need !important.
+ */
+.mdr-drawing-caption {
+  margin: 0.3em 0 0;
+  color: var(--mdr-muted);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 0.75em; font-weight: 600;
+  letter-spacing: 0.06em; text-transform: uppercase;
+}
+.mdr-sbs .mdr-mermaid-row > .mdr-diagram-summary { grid-column: 1 / -1; }
+.mdr-diagram-summary {
+  display: flex; flex-wrap: wrap; gap: 0.3em 0.9em;
+  margin: 2px 0;
+  font-size: 0.85em;
+  color: var(--mdr-muted);
+}
+.mdr-diagram-summary > [class^="mdr-diagram-summary-"] { font-weight: 600; }
+.mdr-diagram-summary-added   { color: var(--mdr-added-marker); }
+.mdr-diagram-summary-removed { color: var(--mdr-removed-marker); }
+.mdr-diagram-summary-changed { color: var(--mdr-modified-marker); }
+.mdr-mermaid-svg .mdr-shape-added :is(rect, circle, ellipse, polygon, path, line),
+.mdr-mermaid-svg path.mdr-shape-added {
+  stroke: var(--mdr-added-marker) !important; stroke-width: 3px !important;
+}
+.mdr-mermaid-svg .mdr-shape-removed :is(rect, circle, ellipse, polygon, path, line),
+.mdr-mermaid-svg path.mdr-shape-removed {
+  stroke: var(--mdr-removed-marker) !important; stroke-width: 3px !important; stroke-dasharray: 6 3 !important;
+}
+.mdr-mermaid-svg .mdr-shape-changed :is(rect, circle, ellipse, polygon, path, line) {
+  stroke: var(--mdr-modified-marker) !important; stroke-width: 3px !important;
+}
+.mdr-mermaid-svg text.mdr-shape-added   { fill: var(--mdr-added-marker) !important; font-weight: 700; }
+.mdr-mermaid-svg text.mdr-shape-removed { fill: var(--mdr-removed-marker) !important; text-decoration: line-through; }
 /* In the merged view the old drawing is dimmed instead of struck through. */
 .mdr-merged .mdr-mermaid-old .mdr-mermaid.mdr-removed { text-decoration: none; }
 .mdr-merged .mdr-mermaid-old .mdr-mermaid-svg { opacity: 0.6; }

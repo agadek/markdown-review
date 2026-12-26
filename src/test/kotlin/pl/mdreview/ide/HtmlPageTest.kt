@@ -35,6 +35,14 @@ class HtmlPageTest : BasePlatformTestCase() {
         assertTrue(html.endsWith("</body></html>"))
     }
 
+    fun `test a page with a diagram compares the drawings and counts the changes`() {
+        val html = page(diagram, diagram.replace("B", "C"))
+        assertTrue(html.contains("function mdrCompareDiagrams(labels)"))
+        assertTrue(Regex("""mdrDrawDiagrams\('\w+', 0, \{added: """).containsMatchIn(html))
+        assertTrue(html.contains("{added: " + HtmlPage.jsString("{0} added") + ", "))
+        assertTrue(html.contains("title: \"In the drawing:\""))
+    }
+
     fun `test page without diagrams does not load mermaid`() {
         val html = page("# Title\n", "# Other title\n")
         assertFalse(html.contains("mdrDrawDiagrams("))

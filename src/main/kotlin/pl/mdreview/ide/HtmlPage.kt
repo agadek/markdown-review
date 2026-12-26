@@ -128,10 +128,17 @@ object HtmlPage {
 
     private fun isDark() = ColorUtil.isDark(EditorColorsManager.getInstance().globalScheme.defaultBackground)
 
-    /** The overview strip on the page's right edge: one mark per change, named by its type in the tooltip. */
-    fun overviewJs(): String =
-        listOf("added", "removed", "modified", "moved")
-            .joinToString(", ", "mdr.overview({", "});") { "$it: ${jsString(MarkdownReviewBundle.message("change.$it"))}" }
+    /**
+     * The overview strip on the page's right edge: one mark per change, named by its type in the tooltip, and a thumb
+     * for the part on screen. While no change is on screen, a pill says how many are below or above.
+     */
+    fun overviewJs(): String {
+        fun text(key: String) = jsString(MarkdownReviewBundle.message(key))
+        val types = listOf("added", "removed", "modified", "moved").map { "$it: ${text("change.$it")}" }
+        val pill = listOf("one", "many").map { "$it: ${text("overview.changes.$it")}" } +
+            listOf("below", "above").map { "$it: ${text("overview.$it")}" }
+        return (types + pill).joinToString(", ", "mdr.overview({", "});")
+    }
 
     /**
      * The labels of the block toolbar that hover shows (edit source, go to source, more actions) and, while
@@ -447,7 +454,18 @@ object HtmlPage {
           position: fixed; top: 0; right: 0; bottom: 0; width: 9px; z-index: 4;
           background: color-mix(in srgb, var(--md-fg) 5%, transparent);
         }
-        .mdr-overview-tick { position: absolute; left: 1px; right: 1px; min-height: 3px; border-radius: 1px; cursor: pointer; }
+        .mdr-overview-tick { position: absolute; left: 1px; right: 1px; min-height: 6px; border-radius: 1px; cursor: pointer; }
+        .mdr-overview-thumb {
+          position: absolute; left: 0; right: 0; min-height: 12px; pointer-events: none;
+          background: color-mix(in srgb, var(--md-fg) 22%, transparent); border-radius: 2px;
+        }
+        .mdr-overview-pill {
+          position: fixed; right: 16px; bottom: 8px; z-index: 4; padding: 2px 10px; font: 12px/1.4 var(--md-font);
+          color: var(--md-muted); background: var(--mdr-button-bg); border: 1px solid var(--mdr-button-border);
+          border-radius: 10px; cursor: pointer;
+        }
+        .mdr-overview-pill:hover { background: var(--mdr-button-hover); }
+        .mdr-overview-pill[hidden] { display: none; }
         .mdr-overview-tick:hover { left: 0; right: 0; }
         .mdr-overview-added { background: var(--mdr-added-marker); }
         .mdr-overview-removed { background: var(--mdr-removed-marker); }
@@ -495,7 +513,7 @@ object HtmlPage {
         .mdr-legend-dismiss:hover { background: var(--mdr-button-hover); }
         /* Printing (PDF export) keeps the diff colors and leaves out what only works in the IDE. */
         * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        @media print { .mdr-actions, .mdr-editor, .mdr-overview, .mdr-hover, .mdr-legend { display: none !important; } .mdr-current, .mdr-current > [data-side] { outline: none; } }
+        @media print { .mdr-actions, .mdr-editor, .mdr-overview, .mdr-overview-pill, .mdr-hover, .mdr-legend { display: none !important; } .mdr-current, .mdr-current > [data-side] { outline: none; } }
     """
 
     /**
@@ -667,8 +685,51 @@ object HtmlPage {
                 var m = /\bblk-(added|removed|modified)\b/.exec(el.className);
                 return m && m[1];
               }
+              var thumb = document.createElement('div');
+              thumb.className = 'mdr-overview-thumb';
+              var pill = document.createElement('button');
+              pill.type = 'button';
+              pill.className = 'mdr-overview-pill';
+              pill.hidden = true;
+              document.body.appendChild(pill);
+              // Each change's place in the document, in page pixels, for the thumb and the pill.
+              var changes = [], next = null;
+              function where() {
+                var total = document.documentElement.scrollHeight, top = window.scrollY, bottom = top + window.innerHeight;
+                thumb.style.top = (top / total * 100) + '%';
+                thumb.style.height = (window.innerHeight / total * 100) + '%';
+                var above = [], below = [];
+                for (var i = 0; i < changes.length; i++) {
+                  var c = changes[i];
+                  if (c.bottom <= top) above.push(c); else if (c.top >= bottom) below.push(c); else { pill.hidden = true; return; }
+                }
+                var down = below.length > 0, ahead = down ? below : above;
+                next = down ? below[0] : above[above.length - 1];
+                pill.hidden = !next;
+                if (!next) return;
+                // Both ends of a move share a key, so a move counts once, as in the status bar.
+                var keys = {};
+                ahead.forEach(function(c) { keys[c.key] = true; });
+                var n = Object.keys(keys).length;
+                var count = n === 1 ? labels.one : labels.many.replace('{0}', n);
+                pill.textContent = count + ' \u00B7 ' + (down ? labels.below : labels.above);
+              }
+              function jump(idx) {
+                mdr.goTo(idx);
+                mdrSend('goto|' + idx);
+              }
+              pill.addEventListener('click', function() { if (next) jump(next.idx); });
+              var moving = false;
+              window.addEventListener('scroll', function() {
+                if (moving) return;
+                moving = true;
+                requestAnimationFrame(function() { moving = false; where(); });
+              }, {passive: true});
+              window.addEventListener('resize', where);
               function draw() {
                 strip.textContent = '';
+                strip.appendChild(thumb);
+                changes = [];
                 var total = document.documentElement.scrollHeight;
                 var rows = document.querySelectorAll('[data-idx]');
                 for (var i = 0; i < rows.length; i++) {
@@ -676,21 +737,25 @@ object HtmlPage {
                   var el = box(rows[i]);
                   if (!type || !el.getClientRects().length) continue;
                   var r = el.getBoundingClientRect();
+                  var idx = rows[i].getAttribute('data-idx'), top = r.top + window.scrollY;
+                  var other = rows[i].getAttribute('data-moved-to') || rows[i].getAttribute('data-moved-from');
+                  changes.push({
+                    top: top, bottom: top + r.height, idx: idx,
+                    key: other ? 'm' + Math.min(+idx, +other) : idx,
+                  });
                   var tick = document.createElement('div');
                   tick.className = 'mdr-overview-tick mdr-overview-' + type;
-                  tick.style.top = ((r.top + window.scrollY) / total * 100) + '%';
+                  tick.style.top = (top / total * 100) + '%';
                   tick.style.height = (r.height / total * 100) + '%';
                   tick.title = labels[type] + ': ' + (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60);
-                  tick.setAttribute('data-goto', rows[i].getAttribute('data-idx'));
+                  tick.setAttribute('data-goto', idx);
                   strip.appendChild(tick);
                 }
+                where();
               }
               strip.addEventListener('click', function(e) {
                 var tick = e.target.closest('[data-goto]');
-                if (!tick) return;
-                var idx = tick.getAttribute('data-goto');
-                mdr.goTo(idx);
-                mdrSend('goto|' + idx);
+                if (tick) jump(tick.getAttribute('data-goto'));
               });
               // Diagrams, formulas, images and folds change the page's height after the first layout.
               var pending = null;
@@ -812,7 +877,7 @@ object HtmlPage {
             },
             snapshot: function() {
               var doc = document.documentElement.cloneNode(true);
-              var drop = doc.querySelectorAll('script, .mdr-actions, .mdr-editor, .mdr-overview, .mdr-hover, .mdr-legend');
+              var drop = doc.querySelectorAll('script, .mdr-actions, .mdr-editor, .mdr-overview, .mdr-overview-pill, .mdr-hover, .mdr-legend');
               for (var i = 0; i < drop.length; i++) drop[i].remove();
               ['mdr-current', 'mdr-editing', 'mdr-gutter', 'mdr-gutter-wide'].forEach(function(cls) {
                 var marked = doc.querySelectorAll('.' + cls);

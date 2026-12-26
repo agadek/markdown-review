@@ -114,11 +114,8 @@ object HtmlPage {
 
     /** Texts for the line over a changed diagram; `{0}` is the count. */
     internal fun diagramLabelsJs(): String =
-        "{added: ${jsString(MarkdownReviewBundle.message("diagram.summary.added"))}, " +
-            "removed: ${jsString(MarkdownReviewBundle.message("diagram.summary.removed"))}, " +
-            "changed: ${jsString(MarkdownReviewBundle.message("diagram.summary.changed"))}, " +
-            "title: ${jsString(MarkdownReviewBundle.message("diagram.summary.title"))}, " +
-            "none: ${jsString(MarkdownReviewBundle.message("diagram.summary.none"))}}"
+        listOf("added", "removed", "changed", "title", "none")
+            .joinToString(", ", "{", "}") { "$it: ${jsString(MarkdownReviewBundle.message("diagram.summary.$it"))}" }
 
     /** `mermaid.min.js`, pinned in `src/main/resources/pl/mdreview/mermaid` (see THIRD_PARTY_NOTICES.md). */
     private val mermaidJs: String by lazy { inlineScript(MERMAID_JS) }

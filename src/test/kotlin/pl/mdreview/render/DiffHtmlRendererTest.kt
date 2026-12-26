@@ -29,7 +29,7 @@ class DiffHtmlRendererTest {
         val html = render("# A\n\ntext\n", "# A\n\nnew\n\ntext\n")
         assertEquals(3, rows(html))
         assertContains(html, "<div class=\"mdr-row blk-added\" data-idx=\"1\" data-block-id=\"b1\">")
-        assertContains(html, "<div class=\"mdr-side mdr-left\" data-side=\"left\"><div class=\"mdr-placeholder\"></div></div>")
+        assertContains(html, "<div class=\"mdr-side mdr-left\" data-side=\"left\"><div class=\"mdr-placeholder\"><span class=\"mdr-placeholder-label\">Added on the right \u2192</span></div></div>")
         assertContains(html, "<div class=\"mdr-side mdr-right\" data-side=\"right\" data-line=\"2\"><div class=\"mdr-block mdr-added\">")
     }
 
@@ -46,6 +46,20 @@ class DiffHtmlRendererTest {
         assertTrue(merged.indexOf(caption("After")) > merged.indexOf(caption("Before")), merged)
         // An unchanged diagram has no captions.
         assertFalse("mdr-drawing-caption" in render(old, old))
+    }
+
+    @Test
+    fun `the first gap of a run of added or removed rows says where the block went`() {
+        val html = render("# A\n\nold one\n\nold two\n\ntext\n", "# A\n\ntext\n\nnew one\n\nnew two\n")
+        val added = "<div class=\"mdr-placeholder\"><span class=\"mdr-placeholder-label\">Added on the right \u2192</span></div>"
+        val removed = "<div class=\"mdr-placeholder\"><span class=\"mdr-placeholder-label\">\u2190 Removed on the left</span></div>"
+        assertEquals(1, Regex(Regex.escape(added)).findAll(html).count(), html)
+        assertEquals(1, Regex(Regex.escape(removed)).findAll(html).count(), html)
+        // The second row of each run keeps a plain gap.
+        assertEquals(2, Regex(Regex.escape("<div class=\"mdr-placeholder\"></div>")).findAll(html).count(), html)
+        // The merged view has no gaps to label.
+        val merged = render("a\n", "a\n\nb\n", RenderOptions(mode = ViewMode.MERGED))
+        assertFalse("mdr-placeholder" in merged)
     }
 
     @Test
@@ -176,6 +190,16 @@ class DiffHtmlRendererTest {
     }
 
     @Test
+    fun `long code lines wrap instead of scrolling one line at a time`() {
+        val css = DiffHtmlRenderer().css()
+        val rule = Regex("""(?m)^\.mdr-codeline > pre \{ overflow-x: visible;[^}]*}""").find(css)?.value.orEmpty()
+        assertContains(rule, "white-space: pre-wrap;")
+        assertContains(rule, "overflow-wrap: anywhere;")
+        // Continuation lines are indented, so a wrapped line does not read as two lines.
+        assertContains(css, ".mdr-codeline > pre .mdr-line { padding-left: calc(0.8em + 2ch); text-indent: -2ch; }")
+    }
+
+    @Test
     fun `change types do not rely on color alone`() {
         val css = DiffHtmlRenderer().css()
         // A glyph on each change bar, also on table rows.
@@ -222,11 +246,13 @@ class DiffHtmlRendererTest {
     @Test
     fun `alerts render with their type and a note when the type changes`() {
         val html = render("> [!WARNING]\n> Careful.\n", "> [!CAUTION]\n> Careful.\n")
-        assertContains(html, "<blockquote class=\"mdr-alert mdr-alert-warning\"><p class=\"mdr-block mdr-modified mdr-alert-title\"><del class=\"mdr-del\">Warning</del></p>")
+        // No word diff on the title: the old and new titles in their own colors, the change as the note.
+        val icon = "<span class=\"mdr-alert-icon\" aria-hidden=\"true\"></span>"
+        assertContains(html, "<blockquote class=\"mdr-alert mdr-alert-warning\"><p class=\"mdr-block mdr-modified mdr-alert-title\">${icon}Warning</p>")
         assertContains(
             html,
             "<blockquote class=\"mdr-alert mdr-alert-caution\"><p class=\"mdr-block mdr-modified mdr-alert-title mdr-meta-changed\" " +
-                "data-change-note=\"Warning → Caution\"><ins class=\"mdr-ins\">Caution</ins></p>",
+                "data-change-note=\"Warning → Caution\">${icon}Caution</p>",
         )
         assertContains(html, "<blockquote class=\"mdr-alert mdr-alert-caution\"><div class=\"mdr-block mdr-equal\"><p>Careful.</p>")
         assertContains(DiffHtmlRenderer().css(), "--mdr-alert-caution")
@@ -563,7 +589,7 @@ class DiffHtmlRendererTest {
             val html = renderAdoc(left, right, mode)
             val sides = if (mode == ViewMode.SIDE_BY_SIDE) 2 else 1
             assertEquals(sides, Regex("mdr-container-admonition").findAll(html).count(), mode.name)
-            assertContains(html, "<p class=\"mdr-alert-title\">Note</p>", message = mode.name)
+            assertContains(html, "<p class=\"mdr-alert-title\"><span class=\"mdr-alert-icon\" aria-hidden=\"true\"></span>Note</p>", message = mode.name)
             assertContains(html, "<div class=\"mdr-alert-body\">The body ", message = mode.name)
             assertContains(html, "<del class=\"mdr-del\">by default</del>", message = mode.name)
             assertContains(html, "<ins class=\"mdr-ins\">unless enabled</ins>", message = mode.name)
@@ -838,7 +864,7 @@ class DiffHtmlRendererTest {
             AsciiDocTestData.paragraph("Added inside.", containers = listOf(example), line = 2),
         )
         val html = renderAdoc(left, right)
-        assertContains(html, "<div class=\"mdr-side mdr-left\" data-side=\"left\"><div class=\"mdr-placeholder\"></div></div>")
+        assertContains(html, "<div class=\"mdr-side mdr-left\" data-side=\"left\"><div class=\"mdr-placeholder\"><span class=\"mdr-placeholder-label\">Added on the right \u2192</span></div></div>")
         assertContains(html, "<div class=\"mdr-side mdr-right\" data-side=\"right\" data-line=\"2\"><div class=\"mdr-container mdr-container-example mdr-container-first mdr-container-last\">")
     }
 

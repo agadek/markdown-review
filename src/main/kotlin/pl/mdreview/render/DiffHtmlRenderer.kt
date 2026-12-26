@@ -62,6 +62,10 @@ data class Labels(
     /** Captions over the old and the new drawing of a changed diagram or block formula. */
     val before: String = "Before",
     val after: String = "After",
+    /** Label in the empty left cell of the first row of a run of added blocks. */
+    val addedOnRight: String = "Added on the right \u2192",
+    /** Label in the empty right cell of the first row of a run of removed blocks. */
+    val removedOnLeft: String = "\u2190 Removed on the left",
 )
 
 /**
@@ -204,17 +208,20 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
         val sb = StringBuilder()
         when (options.mode) {
             ViewMode.SIDE_BY_SIDE -> {
+                val runStart = index != null && bounds.isRunStart(index)
                 sb.append("<div class=\"mdr-row blk-").append(status).append(moved).append("\"").append(idx).append(hidden(block)).append(">")
                 sb.append(
                     side(
                         "left", block.left, block.status, leftMarks(block), null, links, moveNote,
                         bounds = if (index == null) ContainerBounds.NONE else bounds.left[index],
+                        placeholderLabel = if (runStart) options.labels.addedOnRight else null,
                     ),
                 )
                 sb.append(
                     side(
                         "right", block.right, block.status, rightMarks(block, withRemoved = false), changeNote(block, links), links, moveNote,
                         bounds = if (index == null) ContainerBounds.NONE else bounds.right[index],
+                        placeholderLabel = if (runStart) options.labels.removedOnLeft else null,
                     ),
                 )
                 sb.append("</div>\n")
@@ -320,9 +327,14 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
         bounds: ContainerBounds = ContainerBounds.NONE,
         /** HTML before the block, inside the side, when the side has content. */
         caption: String = "",
+        /** Text shown in the empty cell when the side has no content; `null` leaves the gap unlabelled. */
+        placeholderLabel: String? = null,
     ): String {
         val open = "<div class=\"mdr-side mdr-$side\" data-side=\"$side\""
-        if (content == null) return "$open><div class=\"mdr-placeholder\"></div></div>"
+        if (content == null) {
+            val label = placeholderLabel?.let { "<span class=\"mdr-placeholder-label\">${escape(it)}</span>" }.orEmpty()
+            return "$open><div class=\"mdr-placeholder\">$label</div></div>"
+        }
         val inner = renderBlock(content, status, marks, side, note, links.nodeLinks(side), links.htmlLinks(side))
         return "$open data-line=\"${content.source.startLine}\">" + caption + frame(quote(inner, content.context), content, bounds) + after + "</div>"
     }
@@ -400,7 +412,8 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
                 else -> block.right
             }
         }
-        return RenderBounds(left, right, merged)
+        val runStart = BooleanArray(blocks.size) { i -> isRunStart(blocks, i) }
+        return RenderBounds(left, right, merged, runStart)
     }
 
     /**
@@ -444,11 +457,25 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
         }
     }
 
+    /**
+     * True for an added or removed block that is not a move and that does not follow a block of the same kind:
+     * the first row of a gap, which carries the gap's label. A long added section gets one label, not one per row.
+     */
+    private fun isRunStart(blocks: List<DiffBlock>, i: Int): Boolean {
+        fun plain(b: DiffBlock, status: DiffStatus) = b.status == status && b.movedFrom == null && b.movedTo == null
+        val status = blocks[i].status
+        if (status != DiffStatus.ADDED && status != DiffStatus.REMOVED) return false
+        return plain(blocks[i], status) && (i == 0 || !plain(blocks[i - 1], status))
+    }
+
     private class RenderBounds(
         val left: List<ContainerBounds>,
         val right: List<ContainerBounds>,
         val merged: List<ContainerBounds>,
+        private val runStart: BooleanArray = BooleanArray(0),
     ) {
+        fun isRunStart(index: Int): Boolean = index < runStart.size && runStart[index]
+
         companion object {
             val NONE = RenderBounds(emptyList(), emptyList(), emptyList())
         }
@@ -621,7 +648,7 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
             BlockKind.ALERT -> {
                 // An AsciiDoc admonition paragraph: one block holding the type title and the body.
                 val inline = markedHtml(parts, marks, htmlLinks, side)
-                val title = alertType(block)?.let { "<p class=\"mdr-alert-title\">" + escape(alertTitle(it)) + "</p>" }.orEmpty()
+                val title = alertType(block)?.let { "<p class=\"mdr-alert-title\">$ALERT_ICON" + escape(alertTitle(it)) + "</p>" }.orEmpty()
                 "<div class=\"$cls${noteClass(note)}\"${noteAttributes(note)}>$title" +
                     "<div class=\"mdr-alert-body\">$inline</div></div>"
             }
@@ -910,8 +937,10 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
     ): String = when (block.kind) {
         BlockKind.LIST_ITEM -> listItem(block, cls, marks, side, note, links)
         BlockKind.ALERT -> {
-            val title = markedText(block.plainText, marks)
-            "<p class=\"$cls mdr-alert-title${noteClass(note)}\"${noteAttributes(note)}>$title</p>"
+            // The title is the alert type and nothing else: a change is the type note, not a word diff, so the
+            // title keeps its own color instead of alert-colored text on a red or green word mark.
+            "<p class=\"$cls mdr-alert-title${noteClass(note)}\"${noteAttributes(note)}>" +
+                ALERT_ICON + escape(block.plainText) + "</p>"
         }
         BlockKind.FOOTNOTE -> {
             val label = block.label.orEmpty()
@@ -1071,6 +1100,9 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
 
         private val FRAME_CONTAINERS = setOf("example", "sidebar", "quote", "verse", "open", ADMONITION)
         private val ALERT_TYPES = setOf("note", "tip", "important", "warning", "caution")
+
+        /** The empty span before an alert title that the stylesheet draws the type icon in. */
+        private const val ALERT_ICON = "<span class=\"mdr-alert-icon\" aria-hidden=\"true\"></span>"
 
         /** AsciiDoc-only kinds; they always use the AsciiDoc block markup. */
         private val ASCIIDOC_ONLY_KINDS = setOf(

@@ -43,6 +43,20 @@ class HtmlPageTest : BasePlatformTestCase() {
         assertTrue(html.contains("title: \"In the drawing:\""))
     }
 
+    fun `test a re-rendered page restores the scroll offset inside the block and the current change`() {
+        val diff = CoreMarkdownDiffRenderer().render(RenderRequest("# Title\n", "# Other title\n", ViewMode.SIDE_BY_SIDE))
+        val html = HtmlPage.build(diff, "void 0", 5, restoreOffset = 120, currentIdx = 3)
+        assertTrue(html.contains("mdr.restore(5, 120);"))
+        assertTrue(html.contains("mdr.markCurrent(3);"))
+        // A first page starts at the top with nothing marked.
+        assertTrue(Regex("""mdr\.restore\(0, 0\);\s*mdr\.markCurrent\(-1\);""").containsMatchIn(page("a\n", "b\n")))
+    }
+
+    fun `test every page draws the overview strip of its changes`() {
+        val html = page("# Title\n", "# Other title\n")
+        assertTrue(html.contains("mdr.overview({added: ${HtmlPage.jsString("Added")}, removed: ${HtmlPage.jsString("Removed")}"))
+    }
+
     fun `test page without diagrams does not load mermaid`() {
         val html = page("# Title\n", "# Other title\n")
         assertFalse(html.contains("mdrDrawDiagrams("))

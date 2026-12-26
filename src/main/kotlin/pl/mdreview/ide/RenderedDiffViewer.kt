@@ -26,6 +26,8 @@ import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.command.CommandProcessor
 import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.openapi.diagnostic.ControlFlowException
+import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.editor.colors.EditorColorsListener
 import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.editor.event.DocumentEvent
@@ -45,27 +47,29 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vcs.ProjectLevelVcsManager
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.ui.AnimatedIcon
 import com.intellij.ui.awt.RelativePoint
 import com.intellij.ui.components.JBLabel
-import com.intellij.ui.components.panels.VerticalLayout
 import com.intellij.ui.jcef.JBCefApp
 import com.intellij.util.Alarm
 import com.intellij.util.OpenSourceUtil
 import com.intellij.util.concurrency.AppExecutorUtil
 import com.intellij.util.ui.JBUI
 import pl.mdreview.api.BlockInfo
+import pl.mdreview.api.BlockStatus
 import pl.mdreview.api.DocumentFormat
 import pl.mdreview.api.EditRegion
 import pl.mdreview.api.LineRange
 import pl.mdreview.api.RenderRequest
 import pl.mdreview.api.RenderedDiff
+import pl.mdreview.api.SizeLimit
 import pl.mdreview.api.TextEdit
 import pl.mdreview.api.ViewMode
 import java.awt.BorderLayout
 import java.awt.Point
 import java.nio.file.Files
 import java.nio.file.Path
-import javax.swing.JButton
+import java.util.concurrent.CancellationException
 import javax.swing.JComponent
 import javax.swing.JPanel
 
@@ -106,8 +110,11 @@ class RenderedDiffViewer(
         ApplicationManager.getApplication().invokeLater({ navigateToSource(side, line) }, ModalityState.any())
     }
     private val root = RootPanel()
-    private val largeFileNotice by lazy { createLargeFileNotice() }
     private val preparingAsciiDocNotice by lazy { createPreparingAsciiDocNotice() }
+
+    /** Set by the large-file notice's Render Anyway button: this viewer renders above the limit from then on. */
+    @Volatile
+    private var ignoreSizeLimit = false
 
     private var changes: List<BlockInfo> = emptyList()
 
@@ -142,6 +149,14 @@ class RenderedDiffViewer(
         }
         browserPanel.onSourceRequest(::blockSource)
         browserPanel.onBlockMenu(::showBlockMenu)
+        // The page already scrolled to the change; only the counter follows.
+        browserPanel.onChangeClicked { idx ->
+            val index = changes.indexOfFirst { it.idx == idx }
+            if (index >= 0) {
+                currentChange = index
+                updateStatus()
+            }
+        }
         for (action in navigationActions) {
             action.registerCustomShortcutSet(KeymapUtil.getActiveKeymapShortcuts(action.shortcutActionId), root, disposable)
         }
@@ -158,7 +173,13 @@ class RenderedDiffViewer(
                 settingsAction,
             )
             // On the toolbar itself: since 2026.2 the diff window shows no gear menu for popupActions.
-            toolbarActions = listOf<AnAction>(showWholeFileAction, exportGroup, settingsAction)
+            toolbarActions = buildList<AnAction> {
+                addAll(navigationActions.reversed())
+                add(Separator.getInstance())
+                add(showWholeFileAction)
+                add(exportGroup)
+                add(settingsAction)
+            }
             statusPanel = statusLabel.apply { border = JBUI.Borders.empty(0, 8) }
         }
     }
@@ -174,35 +195,61 @@ class RenderedDiffViewer(
         if (awaitAsciiDoc()) return
         val format = format ?: DocumentFormat.MARKDOWN
         val options = settings.options()
-        ReadAction.nonBlocking<Rendered?> {
-            if (RenderedMarkdownDiffTool.isTooLarge(contents)) return@nonBlocking null
+        // A page is on screen and about to be replaced: say so, the page may lag behind the documents for a moment.
+        if (rendered != null) {
+            statusLabel.icon = AnimatedIcon.Default.INSTANCE
+            statusLabel.text = MarkdownReviewBundle.message("status.updating")
+        }
+        ReadAction.nonBlocking<RenderResult> {
+            if (!ignoreSizeLimit && RenderedMarkdownDiffTool.isTooLarge(contents)) return@nonBlocking RenderResult.TooLarge
             val stamp = stamp()
             val texts = documents.map { it?.let { doc -> StringUtil.convertLineSeparators(doc.text) } }
-            Rendered(
-                RendererProvider.renderer.render(RenderRequest(texts[0], texts[1], mode, options, baseUris[0], baseUris[1], format)),
-                stamp,
-                texts,
-            )
+            try {
+                RenderResult.Done(
+                    Rendered(
+                        RendererProvider.renderer.render(RenderRequest(texts[0], texts[1], mode, options, baseUris[0], baseUris[1], format)),
+                        stamp,
+                        texts,
+                    ),
+                )
+            } catch (e: Exception) {
+                if (e is ControlFlowException || e is CancellationException) throw e
+                LOG.warn("Rendering the diff failed", e)
+                RenderResult.Failed(e)
+            }
         }
             .expireWith(disposable)
             .coalesceBy(this)
-            .finishOnUiThread(ModalityState.any(), ::show)
+            .finishOnUiThread(ModalityState.any(), ::showResult)
             .submit(AppExecutorUtil.getAppExecutorService())
     }
 
-    private fun show(result: Rendered?) {
-        rendered = result
-        if (result == null) {
-            changes = emptyList()
-            currentChange = -1
-            root.showContent(largeFileNotice)
-            statusLabel.text = MarkdownReviewBundle.message("status.too.large")
-            return
+    private fun showResult(result: RenderResult) {
+        when (result) {
+            is RenderResult.Done -> show(result.rendered)
+            RenderResult.TooLarge -> showNotice(createLargeFileNotice(), MarkdownReviewBundle.message("status.too.large"))
+            is RenderResult.Failed -> showNotice(createErrorNotice(result.error), MarkdownReviewBundle.message("status.failed"))
         }
+    }
+
+    /** Shows [notice] in place of the page; there are no changes to navigate until a page is back. */
+    private fun showNotice(notice: JComponent, status: String) {
+        rendered = null
+        changes = emptyList()
+        currentChange = -1
+        root.showContent(notice)
+        statusLabel.icon = null
+        statusLabel.text = status
+    }
+
+    private fun show(result: Rendered) {
+        rendered = result
         val (diff, stamp) = result
         root.showContent(browserPanel.component)
+        // The current change follows its block, as the page's outline does (mdr.markCurrent), not its position.
+        val currentIdx = changes.getOrNull(currentChange)?.idx
         changes = diff.changes
-        currentChange = currentChange.coerceAtMost(changes.size - 1)
+        currentChange = if (currentIdx == null) -1 else changes.indexOfFirst { it.idx == currentIdx }
         browserPanel.show(diff, blockActions(stamp))
         updateStatus()
     }
@@ -318,6 +365,7 @@ class RenderedDiffViewer(
         changes = emptyList()
         currentChange = -1
         root.showContent(preparingAsciiDocNotice)
+        statusLabel.icon = null
         statusLabel.text = MarkdownReviewBundle.message("asciidoc.preparing")
         if (!isPreparingAsciiDoc) {
             isPreparingAsciiDoc = true
@@ -330,33 +378,76 @@ class RenderedDiffViewer(
     }
 
     /** Shown while Asciidoctor starts; the page follows when the runtime reports ready. */
-    private fun createPreparingAsciiDocNotice(): JComponent {
-        val panel = noticePanel()
-        panel.add(JBLabel(MarkdownReviewBundle.message("asciidoc.preparing")))
-        return panel
-    }
+    private fun createPreparingAsciiDocNotice(): JComponent =
+        EmptyStatePanel(AnimatedIcon.Default.INSTANCE, MarkdownReviewBundle.message("asciidoc.preparing"))
 
-    /** Shown instead of the page when a side is above [LargeFiles.limit] (NFR-4). */
-    private fun createLargeFileNotice(): JComponent {
+    /**
+     * Shown instead of the page when a side is above [LargeFiles.limit] (NFR-4), with each side's actual size, the
+     * text viewer, a one-off render above the limit and the setting that holds the limit.
+     */
+    internal fun createLargeFileNotice(): EmptyStatePanel {
         val limit = LargeFiles.limit()
-        val message = JBLabel(
-            MarkdownReviewBundle.message("large.file.message", limit.maxLines, limit.maxBytes / (1024 * 1024)),
-        )
-        val panel = noticePanel()
-        panel.add(message)
-        if (context is DiffContextEx) {
-            panel.add(JButton(MarkdownReviewBundle.message("large.file.open.text")).apply {
-                addActionListener {
+        val sizes = listOf(0, 1).mapNotNull { side ->
+            val text = documents[side]?.immutableCharSequence ?: return@mapNotNull null
+            MarkdownReviewBundle.message(
+                if (side == 0) "large.file.left" else "large.file.right",
+                StringUtil.countNewLines(text) + 1,
+                (text.sumOf { SizeLimit.utf8Bytes(it).toLong() } + 1023) / 1024,
+            )
+        }
+        val details = sizes.joinToString(" \u00B7 ") + "\n" +
+            MarkdownReviewBundle.message("large.file.limit", limit.maxLines, limit.maxBytes / 1024)
+        val buttons = buildList<Pair<String, () -> Unit>> {
+            if (context is DiffContextEx) {
+                add(MarkdownReviewBundle.message("large.file.open.text") to {
                     context.putUserData(RenderedMarkdownDiffTool.TEXT_VIEWER_FOR_LARGE_FILES, true)
                     context.reopenDiffRequest()
-                }
+                })
+            }
+            add(MarkdownReviewBundle.message("large.file.render.anyway") to {
+                ignoreSizeLimit = true
+                scheduleRender(0)
             })
         }
-        return panel
+        return EmptyStatePanel(
+            AllIcons.General.Warning,
+            MarkdownReviewBundle.message("large.file.title"),
+            details,
+            buttons,
+            MarkdownReviewBundle.message("large.file.change.limit") to {
+                ShowSettingsUtil.getInstance().showSettingsDialog(context.project, MarkdownReviewConfigurable::class.java)
+            },
+        )
     }
 
-    /** The panel a notice shown in place of the page is laid out in. */
-    private fun noticePanel(): JPanel = JPanel(VerticalLayout(JBUI.scale(8))).apply { border = JBUI.Borders.empty(16) }
+    /** Shown instead of the page when the renderer failed: what failed, a retry and the text viewer. */
+    internal fun createErrorNotice(error: Throwable): EmptyStatePanel {
+        val message = error.message?.lineSequence()?.firstOrNull()?.let { StringUtil.trimMiddle(it, 160) }
+        val details = error.javaClass.simpleName + (if (message.isNullOrBlank()) "" else ": $message")
+        val buttons = buildList<Pair<String, () -> Unit>> {
+            add(MarkdownReviewBundle.message("render.failed.retry") to { scheduleRender(0) })
+            if (context is DiffContextEx) add(MarkdownReviewBundle.message("large.file.open.text") to { openTextViewerOnce() })
+        }
+        return EmptyStatePanel(AllIcons.General.Error, MarkdownReviewBundle.message("render.failed.title"), details, buttons)
+    }
+
+    /**
+     * Reopens this window in the text viewer, once: the next reopen picks the rendered viewer again. With [scrollTo],
+     * the text viewer opens at that side and line.
+     */
+    private fun openTextViewerOnce(scrollTo: com.intellij.openapi.util.Pair<Side, Int>? = null) {
+        val reopen = context as? DiffContextEx ?: return
+        if (scrollTo != null) request.putUserData(DiffUserDataKeys.SCROLL_TO_LINE, scrollTo)
+        context.putUserData(RenderedMarkdownDiffTool.TEXT_VIEWER_ONCE, true)
+        try {
+            reopen.reopenDiffRequest()
+        } finally {
+            ApplicationManager.getApplication().invokeLater({
+                context.putUserData(RenderedMarkdownDiffTool.TEXT_VIEWER_ONCE, null)
+                if (scrollTo != null) request.putUserData(DiffUserDataKeys.SCROLL_TO_LINE, null)
+            }, ModalityState.any())
+        }
+    }
 
     /** The directory of a local file as a `file:` URI ending with `/`, for resolving relative images. */
     private fun baseUri(content: DiffContent): String? {
@@ -365,11 +456,13 @@ class RenderedDiffViewer(
     }
 
     private fun updateStatus() {
-        statusLabel.text = when {
+        statusLabel.icon = null
+        val position = when {
             changes.isEmpty() -> MarkdownReviewBundle.message("status.no.differences")
             currentChange < 0 -> MarkdownReviewBundle.message("status.changes", changes.size)
             else -> MarkdownReviewBundle.message("status.change.of", currentChange + 1, changes.size)
         }
+        statusLabel.text = (listOf(position) + changeSummary(changes)).joinToString(" \u00B7 ")
     }
 
     private fun goToChange(index: Int) {
@@ -416,19 +509,8 @@ class RenderedDiffViewer(
      * the review comment gutter, which is how a review comment starts from a rendered block. The rendered viewers
      * step aside for this one reopen only, so the viewer switcher offers them again right after.
      */
-    internal fun openTextDiffAt(side: Int, line: Int) {
-        val reopen = context as? DiffContextEx ?: return
-        request.putUserData(DiffUserDataKeys.SCROLL_TO_LINE, com.intellij.openapi.util.Pair.create(if (side == 0) Side.LEFT else Side.RIGHT, line))
-        context.putUserData(RenderedMarkdownDiffTool.TEXT_VIEWER_ONCE, true)
-        try {
-            reopen.reopenDiffRequest()
-        } finally {
-            ApplicationManager.getApplication().invokeLater({
-                context.putUserData(RenderedMarkdownDiffTool.TEXT_VIEWER_ONCE, null)
-                request.putUserData(DiffUserDataKeys.SCROLL_TO_LINE, null)
-            }, ModalityState.any())
-        }
-    }
+    internal fun openTextDiffAt(side: Int, line: Int) =
+        openTextViewerOnce(com.intellij.openapi.util.Pair.create(if (side == 0) Side.LEFT else Side.RIGHT, line))
 
     /** The local file under version control that [side] shows, for its history; `null` for revisions and other files. */
     private fun historyFile(side: Int): VirtualFile? {
@@ -460,7 +542,10 @@ class RenderedDiffViewer(
         content.getNavigatable(LineCol(line, 0))?.let { OpenSourceUtil.navigate(true, it) }
     }
 
-    /** Next and previous change, bound to the viewer's component under the shortcuts of the platform's actions. */
+    /**
+     * Next and previous change, bound to the viewer's component under the shortcuts of the platform's actions, and
+     * shown on the toolbar as Previous and Next Change, with the shortcut in their tooltips.
+     */
     internal val navigationActions = listOf(ChangeNavigation(forward = true), ChangeNavigation(forward = false))
 
     /**
@@ -469,7 +554,11 @@ class RenderedDiffViewer(
      * actions on its component, which take precedence while focus is inside it. At the first or last change the
      * action is disabled and the shortcut falls through to the diff window, which moves on to the next file.
      */
-    internal inner class ChangeNavigation(private val forward: Boolean) : DumbAwareAction() {
+    internal inner class ChangeNavigation(private val forward: Boolean) : DumbAwareAction(
+        MarkdownReviewBundle.message(if (forward) "action.next.change" else "action.previous.change"),
+        null,
+        if (forward) AllIcons.Actions.NextOccurence else AllIcons.Actions.PreviousOccurence,
+    ) {
         val shortcutActionId: String = if (forward) IdeActions.ACTION_NEXT_DIFF else IdeActions.ACTION_PREVIOUS_DIFF
 
         override fun getActionUpdateThread() = ActionUpdateThread.EDT
@@ -493,6 +582,13 @@ class RenderedDiffViewer(
     /** A diff on screen, the documents' stamps it was computed from and their texts, `\n`-separated, per side. */
     private data class Rendered(val diff: RenderedDiff, val stamp: String, val texts: List<String?>)
 
+    /** What a render produced: a page, nothing because a side is too large, or the renderer's failure. */
+    private sealed interface RenderResult {
+        data class Done(val rendered: Rendered) : RenderResult
+        data object TooLarge : RenderResult
+        data class Failed(val error: Exception) : RenderResult
+    }
+
     private inner class RootPanel : JPanel(BorderLayout()) {
         init {
             add(browserPanel.component, BorderLayout.CENTER)
@@ -507,11 +603,27 @@ class RenderedDiffViewer(
         }
     }
 
-    private companion object {
-        /** The platform's "Show History for Selection" action. */
-        const val SHOW_HISTORY_FOR_SELECTION = "Vcs.ShowHistoryForBlock"
+    internal companion object {
+        private val LOG = Logger.getInstance(RenderedDiffViewer::class.java)
 
-        fun defaultView(parent: Disposable, onSourceClick: (String, Int) -> Unit): RenderedDiffView =
+        /**
+         * The count of each kind of change, for example `2 added`, `1 moved`; kinds with none are left out. Both ends
+         * of a moved block count as one move, not as a removal and an addition.
+         */
+        fun changeSummary(changes: List<BlockInfo>): List<String> {
+            val counts = listOf(
+                "status.count.added" to changes.count { it.status == BlockStatus.ADDED && it.movedFrom == null },
+                "status.count.removed" to changes.count { it.status == BlockStatus.REMOVED && it.movedTo == null },
+                "status.count.modified" to changes.count { it.status == BlockStatus.MODIFIED },
+                "status.count.moved" to changes.count { it.movedFrom != null },
+            )
+            return counts.filter { it.second > 0 }.map { (key, count) -> MarkdownReviewBundle.message(key, count) }
+        }
+
+        /** The platform's "Show History for Selection" action. */
+        private const val SHOW_HISTORY_FOR_SELECTION = "Vcs.ShowHistoryForBlock"
+
+        private fun defaultView(parent: Disposable, onSourceClick: (String, Int) -> Unit): RenderedDiffView =
             if (JBCefApp.isSupported()) MarkdownDiffPanel(parent, onSourceClick) else JcefUnavailableView()
     }
 

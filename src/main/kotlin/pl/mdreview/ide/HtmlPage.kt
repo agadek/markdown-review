@@ -295,7 +295,7 @@ object HtmlPage {
           var n = 0;
           function next() {
             if (n >= blocks.length) {
-              if (labels) mdrCompareDiagrams(labels);
+              mdrCompareDiagrams(labels);
               if (!moved) mdr.restore(restoreIdx);
               return;
             }
@@ -336,7 +336,8 @@ object HtmlPage {
      * `mdr-shape-removed`, and a node whose text changed gets `mdr-shape-changed` in both. Nodes and edges
      * are matched by the id Mermaid derives from the diagram source (`flowchart-A`, `L_A_B`, `classId-Foo`,
      * `state-Idle`, `entity-USER`), with the per-drawing prefix and counter removed; actors and messages of
-     * a sequence diagram by their text. A line above the row counts the changes.
+     * a sequence diagram by their text, and by how many there are when a label repeats. A line above the
+     * row counts the changes.
      */
     private const val MERMAID_COMPARE_JS = """
         function mdrShapeKey(el, svgId) {
@@ -345,9 +346,9 @@ object HtmlPage {
           return id.replace(/-\d+$/, '').replace(/^(L_.*)_\d+$/, '$1');
         }
         function mdrShapes(drawing) {
-          var shapes = {};
-          var svg = drawing && drawing.querySelector('.mdr-mermaid-svg > svg');
+          var svg = drawing.querySelector('.mdr-mermaid-svg > svg');
           if (!svg) return null;
+          var shapes = {};
           function add(key, el, text) {
             var s = shapes[key] || (shapes[key] = {els: [], text: text});
             s.els.push(el);
@@ -364,15 +365,20 @@ object HtmlPage {
             var before = mdrShapes(drawings[0]), after = mdrShapes(drawings[1]);
             if (!before || !after) return;
             var count = {added: 0, removed: 0, changed: 0};
-            function mark(shape, cls) { shape.els.forEach(function(el) { el.classList.add(cls); }); }
+            function mark(els, cls) { els.forEach(function(el) { el.classList.add(cls); }); }
             Object.keys(after).forEach(function(k) {
-              if (!before[k]) { mark(after[k], 'mdr-shape-added'); count.added++; }
+              if (!before[k]) { mark(after[k].els, 'mdr-shape-added'); count.added++; }
               else if (before[k].text !== after[k].text) {
-                mark(before[k], 'mdr-shape-changed'); mark(after[k], 'mdr-shape-changed'); count.changed++;
+                mark(before[k].els, 'mdr-shape-changed'); mark(after[k].els, 'mdr-shape-changed'); count.changed++;
+              } else {
+                // Messages and actors are keyed by text, so a repeated label shares a key: compare how many there are.
+                var extra = after[k].els.length - before[k].els.length;
+                if (extra > 0) { mark(after[k].els.slice(-extra), 'mdr-shape-added'); count.added += extra; }
+                if (extra < 0) { mark(before[k].els.slice(extra), 'mdr-shape-removed'); count.removed -= extra; }
               }
             });
             Object.keys(before).forEach(function(k) {
-              if (!after[k]) { mark(before[k], 'mdr-shape-removed'); count.removed++; }
+              if (!after[k]) { mark(before[k].els, 'mdr-shape-removed'); count.removed++; }
             });
             var line = document.createElement('div');
             line.className = 'mdr-diagram-summary';

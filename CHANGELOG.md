@@ -8,7 +8,12 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 
 ### Changed
 
-
+- **Changes no longer rely on color alone:** removed words are struck through and added words underlined in both
+  views, and each changed block's bar carries a glyph: `+` added, `−` removed, `~` modified, `⇅` moved. The change type
+  stays readable with red-green color blindness and in grayscale exports.
+- **Changed diagrams show what changed:** in a changed Mermaid diagram, nodes, edges, actors and messages that were
+  added, removed or relabelled are outlined in green, red (dashed) or blue, a line above the diagram counts them, and
+  the two drawings are captioned "Before" and "After".
 
 ## [1.5.0] - 2026-12-11
 

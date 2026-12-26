@@ -20,6 +20,9 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 - **Previous Change and Next Change on the toolbar,** with their shortcuts (F7 / Shift+F7 by default) in the tooltip.
 - **Change summary in the status bar:** next to "Change 3 of 7" it counts what changed, for example "2 added · 1
   removed · 3 modified · 1 moved". A moved block counts once, not as a removal plus an addition.
+- **Add Review Comment from the rendered view:** in a GitHub pull request diff, a block's right-click menu starts
+  with **Add Review Comment...**. It opens the text diff at the block's last line and says where to click to write
+  the comment, instead of making you find the line in the raw markup yourself.
 
 ### Changed
 

@@ -12,6 +12,8 @@ import com.intellij.diff.util.LineCol
 import com.intellij.diff.util.Side
 import com.intellij.icons.AllIcons
 import com.intellij.ide.DataManager
+import com.intellij.notification.NotificationGroupManager
+import com.intellij.notification.NotificationType
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionPlaces
@@ -492,8 +494,12 @@ class RenderedDiffViewer(
         ).show(RelativePoint(component, at))
     }
 
-    /** The actions of a block's menu: its source, the text diff at its line, and its history when it has one. */
+    /**
+     * The actions of a block's menu: a review comment in a pull request window, its source, the text diff at its
+     * line, and its history when it has one.
+     */
     internal fun blockMenuActions(side: Int, range: LineRange): List<AnAction> = listOfNotNull(
+        if (isReviewWindow()) menuAction("block.menu.comment") { commentOn(side, range) } else null,
         menuAction("block.menu.source") { navigateToSource(if (side == 0) "left" else "right", range.start) },
         if (context is DiffContextEx) menuAction("block.menu.text.diff") { openTextDiffAt(side, range.start) } else null,
         historyFile(side)?.let { file -> menuAction("block.menu.history") { showHistory(file, range) } },
@@ -512,6 +518,30 @@ class RenderedDiffViewer(
      */
     internal fun openTextDiffAt(side: Int, line: Int) =
         openTextViewerOnce(com.intellij.openapi.util.Pair.create(if (side == 0) Side.LEFT else Side.RIGHT, line))
+
+    /**
+     * True in a pull request's diff window, where lines take review comments. The review plugins are optional, so
+     * this looks for their review actions among the window's context actions by id instead of linking against them.
+     */
+    internal fun isReviewWindow(): Boolean {
+        if (context !is DiffContextEx) return false
+        val actions = context.getUserData(DiffUserDataKeys.CONTEXT_ACTIONS) ?: return false
+        val manager = ActionManager.getInstance()
+        return actions.any { action -> manager.getId(action) in REVIEW_ACTION_IDS }
+    }
+
+    /**
+     * Starts a review comment on a block: opens the text diff, which has the review gutter, at the block's last line
+     * (where GitHub attaches a comment on a range) and says where to click. The review plugins offer no API to open
+     * their comment editor from here, so this is the one step left to the reviewer.
+     */
+    internal fun commentOn(side: Int, range: LineRange) {
+        val line = maxOf(range.start, range.end - 1)
+        openTextDiffAt(side, line)
+        NotificationGroupManager.getInstance().getNotificationGroup(ExportRenderedDiffAction.NOTIFICATION_GROUP)
+            .createNotification(MarkdownReviewBundle.message("block.comment.hint", line + 1), NotificationType.INFORMATION)
+            .notify(context.project)
+    }
 
     /** The local file under version control that [side] shows, for its history; `null` for revisions and other files. */
     private fun historyFile(side: Int): VirtualFile? {
@@ -606,6 +636,12 @@ class RenderedDiffViewer(
 
     internal companion object {
         private val LOG = Logger.getInstance(RenderedDiffViewer::class.java)
+
+        /**
+         * Actions that only a pull request diff window puts among its context actions: the GitHub plugin's
+         * "Submit Review" (see `GHPRDiffService.createDiffContext` in intellij-community).
+         */
+        val REVIEW_ACTION_IDS = setOf("Github.PullRequest.Review.Submit")
 
         /**
          * The count of each kind of change, for example `2 added`, `1 moved`; kinds with none are left out. Both ends

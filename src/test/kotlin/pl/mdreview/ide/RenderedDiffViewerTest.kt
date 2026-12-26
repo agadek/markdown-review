@@ -12,8 +12,11 @@ import com.intellij.diff.requests.SimpleDiffRequest
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.actionSystem.AnAction
+import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.Separator
 import com.intellij.openapi.actionSystem.ToggleAction
 import com.intellij.openapi.actionSystem.ex.ActionUtil
@@ -352,6 +355,37 @@ class RenderedDiffViewerTest : BasePlatformTestCase() {
         } finally {
             settings.collapseUnchanged = previous
         }
+    }
+
+    fun `test in a pull request window a block's menu starts a review comment at the block's last line`() {
+        val context = ReopeningContext(project)
+        val request = SimpleDiffRequest("test", content("c1.md", "# A\n\nold\nline\n"), content("c2.md", "# A\n\nnew\nline\n"), "c1", "c2")
+        context.request = request
+        val viewer = RenderedDiffViewer(context, request, ViewMode.SIDE_BY_SIDE) { _, _ -> RecordingView() }
+        Disposer.register(testRootDisposable, Disposable { viewer.dispose() })
+        viewer.init()
+        // An ordinary diff window has no comment entry.
+        assertFalse(viewer.isReviewWindow())
+        assertEquals(listOf("Go to Source", "Open in Text Diff Here"), names(viewer.blockMenuActions(1, LineRange(2, 4))))
+
+        // A GitHub pull request window lists the plugin's Submit Review action among its context actions.
+        // The test IDE may bundle the GitHub plugin; its own action is used then, otherwise a stand-in under its id.
+        val manager = ActionManager.getInstance()
+        val submit = manager.getAction("Github.PullRequest.Review.Submit") ?: object : DumbAwareAction("Submit Review") {
+            override fun actionPerformed(e: AnActionEvent) = Unit
+        }.also { standIn ->
+            manager.registerAction("Github.PullRequest.Review.Submit", standIn)
+            Disposer.register(testRootDisposable, Disposable { manager.unregisterAction("Github.PullRequest.Review.Submit") })
+        }
+        context.putUserData(DiffUserDataKeys.CONTEXT_ACTIONS, listOf<AnAction>(submit))
+        assertTrue(viewer.isReviewWindow())
+        assertEquals(
+            listOf("Add Review Comment...", "Go to Source", "Open in Text Diff Here"),
+            names(viewer.blockMenuActions(1, LineRange(2, 4))),
+        )
+        viewer.commentOn(1, LineRange(2, 4))
+        assertEquals(listOf(true to com.intellij.openapi.util.Pair.create(Side.RIGHT, 3)), context.reopens)
+        PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
     }
 
     fun `test open in text diff reopens the window once in the text viewer at the block's line (P3_4)`() {

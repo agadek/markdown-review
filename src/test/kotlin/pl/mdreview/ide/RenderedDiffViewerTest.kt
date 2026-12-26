@@ -204,6 +204,23 @@ class RenderedDiffViewerTest : BasePlatformTestCase() {
         assertEquals(listOf(changes[0], changes[1], changes[0]), view.visited)
     }
 
+    fun `test the current change follows its block when the page re-renders`() {
+        val right = content("q.md", "one changed\n\ntwo\n\nthree changed\n")
+        val request = SimpleDiffRequest("test", content("p.md", "one\n\ntwo\n\nthree\n"), right, "p", "q")
+        val (viewer, view) = open(request, ViewMode.SIDE_BY_SIDE)
+        waitFor { view.shown.isNotEmpty() }
+        val (next, _) = viewer.navigationActions
+        next.perform()
+        next.perform()
+        assertFalse(next.isEnabledNow())
+
+        // A new change before the current one: the current change is still the last block, now the third change.
+        WriteCommandAction.runWriteCommandAction(project) { right.document.setText("one changed\n\ntwo changed\n\nthree changed\n") }
+        waitFor { view.shown.size >= 2 }
+        assertEquals(3, view.shown.last().changes.size)
+        assertFalse(next.isEnabledNow())
+    }
+
     fun `test change navigation is bound to the shortcuts of the diff actions`() {
         val request = SimpleDiffRequest("test", content("r.md", "a\n"), content("s.md", "b\n"), "r", "s")
         val (viewer, _) = open(request, ViewMode.SIDE_BY_SIDE)

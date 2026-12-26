@@ -30,6 +30,8 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 
 ### Changed
 
+- **Removed paragraphs stay readable in the merged view:** a whole removed block is no longer struck through. Its
+  text is muted and ends with a small "removed" tag; removed words inside a changed block are still struck through.
 - **Commands stay on one line:** inline code of up to 30 characters, such as `kubectl apply -f k8s/`, no longer splits
   after a hyphen in a narrow pane; it moves to the next line as a whole. Longer inline code breaks only at spaces and
   after slashes.

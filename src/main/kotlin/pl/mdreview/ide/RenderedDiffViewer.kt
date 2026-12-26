@@ -61,6 +61,7 @@ import pl.mdreview.api.EditRegion
 import pl.mdreview.api.LineRange
 import pl.mdreview.api.RenderRequest
 import pl.mdreview.api.RenderedDiff
+import pl.mdreview.api.SizeLimit
 import pl.mdreview.api.TextEdit
 import pl.mdreview.api.ViewMode
 import java.awt.BorderLayout
@@ -374,7 +375,7 @@ class RenderedDiffViewer(
             MarkdownReviewBundle.message(
                 if (side == 0) "large.file.left" else "large.file.right",
                 StringUtil.countNewLines(text) + 1,
-                (utf8Bytes(text) + 1023) / 1024,
+                (text.sumOf { SizeLimit.utf8Bytes(it).toLong() } + 1023) / 1024,
             )
         }
         val details = sizes.joinToString(" \u00B7 ") + "\n" +
@@ -413,31 +414,22 @@ class RenderedDiffViewer(
         return EmptyStatePanel(AllIcons.General.Error, MarkdownReviewBundle.message("render.failed.title"), details, buttons)
     }
 
-    /** Reopens this window in the text viewer, once: the next reopen picks the rendered viewer again. */
-    private fun openTextViewerOnce() {
+    /**
+     * Reopens this window in the text viewer, once: the next reopen picks the rendered viewer again. With [scrollTo],
+     * the text viewer opens at that side and line.
+     */
+    private fun openTextViewerOnce(scrollTo: com.intellij.openapi.util.Pair<Side, Int>? = null) {
         val reopen = context as? DiffContextEx ?: return
+        if (scrollTo != null) request.putUserData(DiffUserDataKeys.SCROLL_TO_LINE, scrollTo)
         context.putUserData(RenderedMarkdownDiffTool.TEXT_VIEWER_ONCE, true)
         try {
             reopen.reopenDiffRequest()
         } finally {
-            ApplicationManager.getApplication().invokeLater(
-                { context.putUserData(RenderedMarkdownDiffTool.TEXT_VIEWER_ONCE, null) },
-                ModalityState.any(),
-            )
+            ApplicationManager.getApplication().invokeLater({
+                context.putUserData(RenderedMarkdownDiffTool.TEXT_VIEWER_ONCE, null)
+                if (scrollTo != null) request.putUserData(DiffUserDataKeys.SCROLL_TO_LINE, null)
+            }, ModalityState.any())
         }
-    }
-
-    /** The size of [text] in UTF-8, counted as [pl.mdreview.api.SizeLimit] counts it. */
-    private fun utf8Bytes(text: CharSequence): Long {
-        var bytes = 0L
-        for (c in text) {
-            bytes += when {
-                c.code < 0x80 -> 1
-                c.code < 0x800 || c.isSurrogate() -> 2
-                else -> 3
-            }
-        }
-        return bytes
     }
 
     /** The directory of a local file as a `file:` URI ending with `/`, for resolving relative images. */
@@ -499,19 +491,8 @@ class RenderedDiffViewer(
      * the review comment gutter, which is how a review comment starts from a rendered block. The rendered viewers
      * step aside for this one reopen only, so the viewer switcher offers them again right after.
      */
-    internal fun openTextDiffAt(side: Int, line: Int) {
-        val reopen = context as? DiffContextEx ?: return
-        request.putUserData(DiffUserDataKeys.SCROLL_TO_LINE, com.intellij.openapi.util.Pair.create(if (side == 0) Side.LEFT else Side.RIGHT, line))
-        context.putUserData(RenderedMarkdownDiffTool.TEXT_VIEWER_ONCE, true)
-        try {
-            reopen.reopenDiffRequest()
-        } finally {
-            ApplicationManager.getApplication().invokeLater({
-                context.putUserData(RenderedMarkdownDiffTool.TEXT_VIEWER_ONCE, null)
-                request.putUserData(DiffUserDataKeys.SCROLL_TO_LINE, null)
-            }, ModalityState.any())
-        }
-    }
+    internal fun openTextDiffAt(side: Int, line: Int) =
+        openTextViewerOnce(com.intellij.openapi.util.Pair.create(if (side == 0) Side.LEFT else Side.RIGHT, line))
 
     /** The local file under version control that [side] shows, for its history; `null` for revisions and other files. */
     private fun historyFile(side: Int): VirtualFile? {

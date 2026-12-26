@@ -88,8 +88,8 @@ class PluginAsciidoctorProvider : AsciidoctorProvider, AsciiDocSupport.Runtime, 
         instance = null
         AsciiDocIntegration.disable()
         if (current != null) {
-            // Stop the Ruby runtime; the class loader stays reachable on JDK 21 (known limitation, ADR 0003).
-            runCatching { current.shutdown() }
+            // close() stops the Ruby runtime (shutdown() is deprecated in newer AsciidoctorJ); the class loader stays
+            // reachable on JDK 21 (known limitation, ADR 0003).
             runCatching { current.close() }
         }
     }

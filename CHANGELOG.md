@@ -6,6 +6,17 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 
 ## [Unreleased]
 
+### Added
+
+- **First-run tip:** the first rendered diff shows a one-time balloon that names the
+  shortcuts for the next and previous change, and offers to open the text diff by default or the settings.
+
+### Changed
+
+- **Shorter settings page:** the options most people change come first; Mermaid, math, remote images, the pairing
+  threshold and the custom stylesheet moved to a collapsed **Advanced** section, which opens by itself when one of
+  them was changed. The AsciiDoc status line now sits next to the format checkboxes.
+
 ## [1.5.0] - 2026-12-11
 
 ### Added

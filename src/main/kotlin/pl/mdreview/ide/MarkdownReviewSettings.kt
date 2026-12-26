@@ -40,6 +40,9 @@ class MarkdownReviewSettings : PersistentStateComponent<MarkdownReviewSettings.S
         var pairingThreshold: Double = DiffOptions.DEFAULT_PAIRING_THRESHOLD
         var customCssPath: String = ""
 
+        /** The first-run balloon ([FirstRunNotice]) was shown. */
+        var firstRunNoticeShown: Boolean = false
+
         /** The [defaultViewer] last written into IntelliJ's diff tool order, see [DefaultViewerOrder]. */
         var appliedDefaultViewer: DefaultViewer? = null
     }
@@ -123,6 +126,10 @@ class MarkdownReviewSettings : PersistentStateComponent<MarkdownReviewSettings.S
     var customCssPath: String
         get() = state.customCssPath
         set(value) { state.customCssPath = value.trim() }
+
+    var firstRunNoticeShown: Boolean
+        get() = state.firstRunNoticeShown
+        set(value) { state.firstRunNoticeShown = value }
 
     var appliedDefaultViewer: DefaultViewer?
         get() = state.appliedDefaultViewer

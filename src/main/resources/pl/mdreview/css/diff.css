@@ -190,7 +190,6 @@ html, body {
   font-weight: 400;
   font-style: normal;
   line-height: 1.6;
-  color: var(--mdr-muted);
   background: var(--mdr-code-bg);
   border: 1px solid var(--mdr-border);
   border-radius: 10px;

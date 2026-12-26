@@ -433,6 +433,13 @@ object HtmlPage {
             asked = {cell: cell, side: cell.getAttribute('data-side'), idx: cell.closest('[data-idx]').getAttribute('data-idx')};
             mdrSend('open|' + asked.side + '|' + asked.idx + '|' + stamp);
           }
+          function sendSource(cell) {
+            mdrSend('source|' + cell.getAttribute('data-side') + '|' + cell.getAttribute('data-line'));
+          }
+          function sendMenu(cell, x, y) {
+            mdrSend('menu|' + cell.getAttribute('data-side') + '|' + cell.closest('[data-idx]').getAttribute('data-idx') + '|' +
+              stamp + '|' + Math.round(x) + '|' + Math.round(y));
+          }
           function hoverBar() {
             if (hover) return hover;
             hover = document.createElement('div');
@@ -484,10 +491,9 @@ object HtmlPage {
               var at = tool.closest('[data-side][data-line]');
               var kind = tool.getAttribute('data-hover');
               if (kind === 'edit') { hover.remove(); askEdit(at); return; }
-              if (kind === 'source') { mdrSend('source|' + at.getAttribute('data-side') + '|' + at.getAttribute('data-line')); return; }
+              if (kind === 'source') { sendSource(at); return; }
               var r = tool.getBoundingClientRect();
-              mdrSend('menu|' + at.getAttribute('data-side') + '|' + at.closest('[data-idx]').getAttribute('data-idx') + '|' +
-                stamp + '|' + Math.round(r.left) + '|' + Math.round(r.bottom));
+              sendMenu(at, r.left, r.bottom);
               return;
             }
             var button = e.target.closest('.mdr-actions button[data-action]');
@@ -516,17 +522,15 @@ object HtmlPage {
             }
             if (e.ctrlKey || e.metaKey) {
               var cell = e.target.closest('[data-side][data-line]');
-              if (cell) { e.preventDefault(); mdrSend('source|' + cell.getAttribute('data-side') + '|' + cell.getAttribute('data-line')); }
+              if (cell) { e.preventDefault(); sendSource(cell); }
             }
           });
           document.addEventListener('contextmenu', function(e) {
             if (e.target.closest('textarea, a[href]')) return;
             var cell = e.target.closest('[data-side][data-line]');
-            var row = cell && cell.closest('[data-idx]');
-            if (!row) return;
+            if (!cell || !cell.closest('[data-idx]')) return;
             e.preventDefault();
-            mdrSend('menu|' + cell.getAttribute('data-side') + '|' + row.getAttribute('data-idx') + '|' + stamp + '|' +
-              Math.round(e.clientX) + '|' + Math.round(e.clientY));
+            sendMenu(cell, e.clientX, e.clientY);
           });
           return {
             setStamp: function(pageStamp) { stamp = pageStamp; },

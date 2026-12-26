@@ -296,12 +296,14 @@ class RenderedDiffViewerTest : BasePlatformTestCase() {
         assertEquals(listOf("Go to Source", "Open in Text Diff Here"), names(viewer.blockMenuActions(1, LineRange(2, 4))))
 
         // A GitHub pull request window lists the plugin's Submit Review action among its context actions.
-        val submit = object : DumbAwareAction("Submit Review") {
-            override fun actionPerformed(e: AnActionEvent) = Unit
-        }
+        // The test IDE may bundle the GitHub plugin; its own action is used then, otherwise a stand-in under its id.
         val manager = ActionManager.getInstance()
-        manager.registerAction("Github.PullRequest.Review.Submit", submit)
-        Disposer.register(testRootDisposable, Disposable { manager.unregisterAction("Github.PullRequest.Review.Submit") })
+        val submit = manager.getAction("Github.PullRequest.Review.Submit") ?: object : DumbAwareAction("Submit Review") {
+            override fun actionPerformed(e: AnActionEvent) = Unit
+        }.also { standIn ->
+            manager.registerAction("Github.PullRequest.Review.Submit", standIn)
+            Disposer.register(testRootDisposable, Disposable { manager.unregisterAction("Github.PullRequest.Review.Submit") })
+        }
         context.putUserData(DiffUserDataKeys.CONTEXT_ACTIONS, listOf<AnAction>(submit))
         assertTrue(viewer.isReviewWindow())
         assertEquals(

@@ -30,7 +30,19 @@ class DiffHtmlRendererTest {
         assertEquals(3, rows(html))
         assertContains(html, "<div class=\"mdr-row blk-added\" data-idx=\"1\" data-block-id=\"b1\">")
         assertContains(html, "<div class=\"mdr-side mdr-left\" data-side=\"left\"><div class=\"mdr-placeholder\"></div></div>")
-        assertContains(html, "<div class=\"mdr-side mdr-right\" data-side=\"right\" data-line=\"2\"><div class=\"mdr-block mdr-added\">")
+        assertContains(html, "<div class=\"mdr-side mdr-right\" data-side=\"right\" data-line=\"2\" dir=\"auto\"><div class=\"mdr-block mdr-added\">")
+    }
+
+    @Test
+    fun `prose follows its own text direction while code and table rows keep the page direction`() {
+        val doc = "\u05e9\u05dc\u05d5\u05dd.\n\n| a |\n|---|\n| \u05e9 |\n\n```\n\u05e9\n```\n"
+        for (mode in ViewMode.entries) {
+            val html = render(doc, doc.replace(".", "!"), RenderOptions(mode = mode, collapseUnchanged = false))
+            val sides = Regex("<div class=\"mdr-(?:side|item)[^>]*data-line=[^>]*>").findAll(html).map { it.value }.toList()
+            val prose = sides.filter { "dir=\"auto\"" in it }
+            assertEquals(if (mode == ViewMode.SIDE_BY_SIDE) 2 else 1, prose.size, "$mode: only the paragraph gets dir=auto\n$html")
+            assertTrue(prose.all { "data-line=\"0\"" in it }, "$mode: $prose")
+        }
     }
 
     @Test
@@ -45,14 +57,14 @@ class DiffHtmlRendererTest {
         val html = render("The quick brown fox.", "The quick red fox.", RenderOptions(mode = ViewMode.MERGED))
         assertContains(html, "<div class=\"mdr-root mdr-merged\">")
         assertContains(html, "<p>The quick <del class=\"mdr-del\">brown</del><ins class=\"mdr-ins\">red</ins> fox.</p>")
-        assertContains(html, "<div class=\"mdr-item blk-modified\" data-idx=\"0\" data-block-id=\"b0\" data-side=\"right\" data-line=\"0\">")
+        assertContains(html, "<div class=\"mdr-item blk-modified\" data-idx=\"0\" data-block-id=\"b0\" data-side=\"right\" data-line=\"0\" dir=\"auto\">")
         assertFalse(html.contains("mdr-side"))
     }
 
     @Test
     fun `merged view shows removed blocks from the left side`() {
         val html = render("a\n\nb\n", "a\n", RenderOptions(mode = ViewMode.MERGED))
-        assertContains(html, "<div class=\"mdr-item blk-removed\" data-idx=\"1\" data-block-id=\"b1\" data-side=\"left\" data-line=\"2\"><div class=\"mdr-block mdr-removed\"><p>b</p>")
+        assertContains(html, "<div class=\"mdr-item blk-removed\" data-idx=\"1\" data-block-id=\"b1\" data-side=\"left\" data-line=\"2\" dir=\"auto\"><div class=\"mdr-block mdr-removed\"><p>b</p>")
     }
 
     @Test
@@ -808,7 +820,7 @@ class DiffHtmlRendererTest {
         )
         val html = renderAdoc(left, right)
         assertContains(html, "<div class=\"mdr-side mdr-left\" data-side=\"left\"><div class=\"mdr-placeholder\"></div></div>")
-        assertContains(html, "<div class=\"mdr-side mdr-right\" data-side=\"right\" data-line=\"2\"><div class=\"mdr-container mdr-container-example mdr-container-first mdr-container-last\">")
+        assertContains(html, "<div class=\"mdr-side mdr-right\" data-side=\"right\" data-line=\"2\" dir=\"auto\"><div class=\"mdr-container mdr-container-example mdr-container-first mdr-container-last\">")
     }
 
     @Test

@@ -6,6 +6,14 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 
 ## [Unreleased]
 
+### Fixed
+
+- **Right-to-left text:** Hebrew, Arabic and other right-to-left paragraphs, headings and list items now run right to
+  left, with their bullets, quote bars and change bars on the right. Code, diagrams, formulas and table rows keep the
+  page direction.
+- **Task items:** the change bar of a task-list item (`- [ ]`) lines up with the bars of the other items in the list
+  instead of sitting about 3px to the right.
+
 ## [1.5.0] - 2026-12-11
 
 ### Added

@@ -138,7 +138,7 @@ html, body {
 .mdr-root h5, .mdr-root h6 { font-size: 0.95em; color: var(--mdr-muted); }
 .mdr-root p, .mdr-root ul, .mdr-root ol, .mdr-root blockquote,
 .mdr-root pre, .mdr-root table { margin: 0.4em 0; }
-.mdr-root ul, .mdr-root ol { padding-left: 1.8em; }
+.mdr-root ul, .mdr-root ol { padding-inline-start: 1.8em; }
 .mdr-root a { color: var(--mdr-link); text-decoration: none; }
 .mdr-root a:hover { text-decoration: underline; }
 .mdr-root img { max-width: 100%; }
@@ -146,7 +146,7 @@ html, body {
 .mdr-root blockquote {
   padding: 0 1em;
   color: var(--mdr-muted);
-  border-left: 3px solid var(--mdr-quote-border);
+  border-inline-start: 3px solid var(--mdr-quote-border);
 }
 .mdr-root code, .mdr-root pre {
   font-family: var(--mdr-mono);
@@ -160,13 +160,13 @@ html, body {
 .mdr-root table { border-collapse: collapse; }
 .mdr-root th, .mdr-root td { border: 1px solid var(--mdr-border); padding: 0.3em 0.7em; }
 .mdr-root th { font-weight: 600; }
-.mdr-root li.mdr-task { list-style: none; margin-left: -1.4em; }
-.mdr-root li.mdr-task input { margin: 0 0.4em 0 0; vertical-align: middle; }
+.mdr-root li.mdr-task { list-style: none; margin-inline-start: -1.4em; }
+.mdr-root li.mdr-task input { margin: 0; margin-inline-end: 0.4em; vertical-align: middle; }
 /* Strikethrough written in the Markdown: no background, so it does not read as a removed word */
 .mdr-root del:not(.mdr-del) { text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: currentColor; background: none; }
 
 /* GitHub alerts (> [!NOTE]): the outermost quote carries the type, the title is its own block */
-.mdr-root blockquote.mdr-alert { color: var(--mdr-fg); border-left-color: var(--mdr-alert); }
+.mdr-root blockquote.mdr-alert { color: var(--mdr-fg); border-inline-start-color: var(--mdr-alert); }
 .mdr-alert-note { --mdr-alert: var(--mdr-alert-note); }
 .mdr-alert-tip { --mdr-alert: var(--mdr-alert-tip); }
 .mdr-alert-important { --mdr-alert: var(--mdr-alert-important); }
@@ -184,18 +184,21 @@ html, body {
 /* ---------- Blocks and change markers ---------- */
 /*
  * .mdr-block: one diff block (heading, paragraph, list item, table row,
- * code block, front matter). The change marker is a bar on the left
- * (::before); the background carries the change type.
+ * code block, front matter). The change marker is a bar at the start of the
+ * line (::before): on the left, or on the right in a right-to-left block
+ * (dir="auto" on prose, see the logical properties below); the background
+ * carries the change type.
  */
 .mdr-block {
   position: relative;
-  padding: 0 0.5em 0 0.75em;
+  padding-block: 0;
+  padding-inline: 0.75em 0.5em;
   border-radius: 3px;
 }
 .mdr-block::before {
   content: "";
   position: absolute;
-  left: 0; top: 2px; bottom: 2px;
+  inset-inline-start: 0; top: 2px; bottom: 2px;
   width: 3px;
   border-radius: 2px;
   background: transparent;
@@ -224,9 +227,10 @@ li.mdr-task.mdr-meta-changed input { outline: 2px solid var(--mdr-modified-marke
 .mdr-block.mdr-current { outline: 2px solid var(--mdr-current-outline); outline-offset: 1px; }
 
 /* List items as blocks: keep the bullet outside the background */
-li.mdr-block { padding-left: 0.25em; }
-li.mdr-block::before { left: -1.6em; }
-li.mdr-task.mdr-block::before { left: 0; }
+li.mdr-block { padding-inline-start: 0.25em; }
+li.mdr-block::before { inset-inline-start: -1.6em; }
+/* A task item is pulled back by 1.4em (it has no bullet); its bar goes 0.2em further to line up with the others. */
+li.mdr-task.mdr-block::before { inset-inline-start: -0.2em; }
 
 /* Table rows as blocks */
 tr.mdr-added   > td, tr.mdr-added   > th { background: var(--mdr-added-bg); }
@@ -466,7 +470,7 @@ details.mdr-math-source > summary {
 /* Callout list: <1>, <2> markers; each row keeps its own start number. */
 .mdr-root ol.mdr-callout {
   list-style-type: decimal;
-  padding-left: calc(2.8em + var(--depth, 0) * 1.8em);
+  padding-inline-start: calc(2.8em + var(--depth, 0) * 1.8em);
 }
 .mdr-root ol.mdr-callout > li::marker {
   content: "<" counter(list-item) ">\00a0\00a0";
@@ -474,7 +478,7 @@ details.mdr-math-source > summary {
   font-family: var(--mdr-mono);
   font-size: 0.9em;
 }
-.mdr-root ol.mdr-callout > li.mdr-block::before { left: -2.7em; }
+.mdr-root ol.mdr-callout > li.mdr-block::before { inset-inline-start: -2.7em; }
 
 /* Include directive and attribute entry: monospace, like a front matter line. */
 .mdr-root .mdr-include,

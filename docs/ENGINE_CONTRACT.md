@@ -41,7 +41,7 @@ with an **Open Text Viewer** button instead.
   label ("Markdown" or "AsciiDoc").
 - `bodyHtml`: a fragment for `<body>`, **with no scripts and no `on*` attributes** (the page runs under a CSP that allows only the IDE's script).
 - Every block (grid row / merged-view block): `data-idx="<idx>"` and the class `blk-equal|blk-modified|blk-removed|blk-added`.
-- The element holding one side's content: `data-side="left|right"` and `data-line="<zero-based start line>"`; a placeholder has `data-side` only.
+- The element holding one side's content: `data-side="left|right"` and `data-line="<zero-based start line>"`; a placeholder has `data-side` only. A side or merged-view block holding prose (heading, paragraph, list item, alert, footnote, HTML) also carries `dir="auto"`; code, diagrams, formulas and table rows do not.
 - Collapsed unchanged blocks: `<details>`/`<summary>` (navigation expands them itself).
 - Links as plain `<a href>`; the IDE opens external ones in the browser, `#anchors` work within the page.
 - `css`: colors and fonts only from CSS variables that the IDE sets from the current editor color scheme:

@@ -52,7 +52,7 @@ html, body { background: var(--md-bg, var(--mdr-bg)); color: var(--md-fg, var(--
 .mdr-block.mdr-modified { background: var(--md-modified-bg, transparent); }
 .mdr-empty { padding: 0.6em 0; }
 
-ul.mdr-li, ol.mdr-li { margin: 0; padding-left: calc(1.8em + var(--depth, 0) * 1.8em); }
+ul.mdr-li, ol.mdr-li { margin: 0; padding-inline-start: calc(1.8em + var(--depth, 0) * 1.8em); }
 ul.mdr-li > li > p, ol.mdr-li > li > p { margin: 0.15em 0; }
 ul.mdr-li > li.mdr-block > :first-child, ol.mdr-li > li.mdr-block > :first-child { margin-top: 0; }
 ul.mdr-li > li.mdr-block, ol.mdr-li > li.mdr-block { padding-top: 0.1em; padding-bottom: 0.1em; }

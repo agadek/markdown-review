@@ -54,6 +54,7 @@ import com.intellij.util.OpenSourceUtil
 import com.intellij.util.concurrency.AppExecutorUtil
 import com.intellij.util.ui.JBUI
 import pl.mdreview.api.BlockInfo
+import pl.mdreview.api.BlockStatus
 import pl.mdreview.api.DocumentFormat
 import pl.mdreview.api.EditRegion
 import pl.mdreview.api.LineRange
@@ -142,6 +143,14 @@ class RenderedDiffViewer(
         }
         browserPanel.onSourceRequest(::blockSource)
         browserPanel.onBlockMenu(::showBlockMenu)
+        // The page already scrolled to the change; only the counter follows.
+        browserPanel.onChangeClicked { idx ->
+            val index = changes.indexOfFirst { it.idx == idx }
+            if (index >= 0) {
+                currentChange = index
+                updateStatus()
+            }
+        }
         for (action in navigationActions) {
             action.registerCustomShortcutSet(KeymapUtil.getActiveKeymapShortcuts(action.shortcutActionId), root, disposable)
         }
@@ -158,7 +167,13 @@ class RenderedDiffViewer(
                 settingsAction,
             )
             // On the toolbar itself: since 2026.2 the diff window shows no gear menu for popupActions.
-            toolbarActions = listOf<AnAction>(showWholeFileAction, exportGroup, settingsAction)
+            toolbarActions = buildList<AnAction> {
+                addAll(navigationActions.reversed())
+                add(Separator.getInstance())
+                add(showWholeFileAction)
+                add(exportGroup)
+                add(settingsAction)
+            }
             statusPanel = statusLabel.apply { border = JBUI.Borders.empty(0, 8) }
         }
     }
@@ -365,11 +380,12 @@ class RenderedDiffViewer(
     }
 
     private fun updateStatus() {
-        statusLabel.text = when {
+        val position = when {
             changes.isEmpty() -> MarkdownReviewBundle.message("status.no.differences")
             currentChange < 0 -> MarkdownReviewBundle.message("status.changes", changes.size)
             else -> MarkdownReviewBundle.message("status.change.of", currentChange + 1, changes.size)
         }
+        statusLabel.text = listOf(position).plus(changeSummary(changes)).joinToString(" \u00B7 ")
     }
 
     private fun goToChange(index: Int) {
@@ -460,7 +476,10 @@ class RenderedDiffViewer(
         content.getNavigatable(LineCol(line, 0))?.let { OpenSourceUtil.navigate(true, it) }
     }
 
-    /** Next and previous change, bound to the viewer's component under the shortcuts of the platform's actions. */
+    /**
+     * Next and previous change, bound to the viewer's component under the shortcuts of the platform's actions, and
+     * shown on the toolbar as Previous and Next Change, with the shortcut in their tooltips.
+     */
     internal val navigationActions = listOf(ChangeNavigation(forward = true), ChangeNavigation(forward = false))
 
     /**
@@ -469,7 +488,11 @@ class RenderedDiffViewer(
      * actions on its component, which take precedence while focus is inside it. At the first or last change the
      * action is disabled and the shortcut falls through to the diff window, which moves on to the next file.
      */
-    internal inner class ChangeNavigation(private val forward: Boolean) : DumbAwareAction() {
+    internal inner class ChangeNavigation(private val forward: Boolean) : DumbAwareAction(
+        MarkdownReviewBundle.message(if (forward) "action.next.change" else "action.previous.change"),
+        null,
+        if (forward) AllIcons.Actions.NextOccurence else AllIcons.Actions.PreviousOccurence,
+    ) {
         val shortcutActionId: String = if (forward) IdeActions.ACTION_NEXT_DIFF else IdeActions.ACTION_PREVIOUS_DIFF
 
         override fun getActionUpdateThread() = ActionUpdateThread.EDT
@@ -507,11 +530,26 @@ class RenderedDiffViewer(
         }
     }
 
-    private companion object {
-        /** The platform's "Show History for Selection" action. */
-        const val SHOW_HISTORY_FOR_SELECTION = "Vcs.ShowHistoryForBlock"
+    internal companion object {
+        /**
+         * The count of each kind of change, for example `2 added`, `1 moved`; kinds with none are left out. Both ends
+         * of a moved block count as one move, not as a removal and an addition.
+         */
+        fun changeSummary(changes: List<BlockInfo>): List<String> {
+            val moved = changes.count { it.movedFrom != null }
+            val counts = listOf(
+                "status.count.added" to changes.count { it.status == BlockStatus.ADDED && it.movedFrom == null },
+                "status.count.removed" to changes.count { it.status == BlockStatus.REMOVED && it.movedTo == null },
+                "status.count.modified" to changes.count { it.status == BlockStatus.MODIFIED },
+                "status.count.moved" to moved,
+            )
+            return counts.filter { it.second > 0 }.map { (key, count) -> MarkdownReviewBundle.message(key, count) }
+        }
 
-        fun defaultView(parent: Disposable, onSourceClick: (String, Int) -> Unit): RenderedDiffView =
+        /** The platform's "Show History for Selection" action. */
+        private const val SHOW_HISTORY_FOR_SELECTION = "Vcs.ShowHistoryForBlock"
+
+        private fun defaultView(parent: Disposable, onSourceClick: (String, Int) -> Unit): RenderedDiffView =
             if (JBCefApp.isSupported()) MarkdownDiffPanel(parent, onSourceClick) else JcefUnavailableView()
     }
 

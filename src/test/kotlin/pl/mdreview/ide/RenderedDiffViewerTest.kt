@@ -97,6 +97,27 @@ class RenderedDiffViewerTest : BasePlatformTestCase() {
         assertTrue(diff.bodyHtml.contains("data-side=\"left\""))
     }
 
+    fun `test the status counts each kind of change and a move once`() {
+        fun block(idx: Int, status: BlockStatus, movedFrom: Int? = null, movedTo: Int? = null) =
+            pl.mdreview.api.BlockInfo(idx, status, null, null, movedFrom = movedFrom, movedTo = movedTo)
+        val changes = listOf(
+            block(1, BlockStatus.ADDED),
+            block(2, BlockStatus.ADDED),
+            block(3, BlockStatus.MODIFIED),
+            block(4, BlockStatus.REMOVED, movedTo = 7),
+            block(7, BlockStatus.ADDED, movedFrom = 4),
+        )
+        assertEquals(listOf("2 added", "1 modified", "1 moved"), RenderedDiffViewer.changeSummary(changes))
+        assertEmpty(RenderedDiffViewer.changeSummary(emptyList()))
+    }
+
+    fun `test previous and next change are on the toolbar before the other actions`() {
+        val request = SimpleDiffRequest("test", content("old.md", "a\n"), content("new.md", "b\n"), "old", "new")
+        val (viewer, _) = open(request, ViewMode.SIDE_BY_SIDE)
+        val toolbar = viewer.init().toolbarActions!!
+        assertEquals(listOf("Previous Change", "Next Change"), toolbar.take(2).map { it.templatePresentation.text })
+    }
+
     fun `test AsciiDoc waits for the renderer before the first render`() {
         val runtime = FakeAsciiDocRuntime()
         AsciiDocSupport.install(runtime)

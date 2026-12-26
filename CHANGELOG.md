@@ -6,6 +6,14 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 
 ## [Unreleased]
 
+### Added
+
+- **See where the changes are:** an overview strip on the right edge of the rendered view marks every change in its
+  color, like the editor's error stripe. Click a mark to jump to that change; its tooltip names the change type.
+- **Previous Change and Next Change on the toolbar,** with their shortcuts (F7 / Shift+F7 by default) in the tooltip.
+- **Change summary in the status bar:** next to "Change 3 of 7" it counts what changed, for example "2 added · 1
+  removed · 3 modified · 1 moved". A moved block counts once, not as a removal plus an addition.
+
 ## [1.5.0] - 2026-12-11
 
 ### Added

@@ -13,6 +13,9 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 
 ### Changed
 
+- **Changes no longer rely on color alone:** removed words are struck through and added words underlined in both
+  views, and each changed block's bar carries a glyph: `+` added, `−` removed, `~` modified, `⇅` moved. The change type
+  stays readable with red-green color blindness and in grayscale exports.
 - **Shorter settings page:** the options most people change come first; Mermaid, math, remote images, the pairing
   threshold and the custom stylesheet moved to a collapsed **Advanced** section, which opens by itself when one of
   them was changed. The AsciiDoc status line now sits next to the format checkboxes.

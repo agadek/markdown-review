@@ -348,12 +348,28 @@ del.mdr-del {
 img.mdr-img-changed { outline: 2px dashed var(--mdr-modified-marker); outline-offset: 2px; }
 img.mdr-img-missing { min-width: 4em; min-height: 2em; background: var(--mdr-code-bg); }
 
-/* A whole removed block is struck through only in the merged view; side by side it has its own column */
-.mdr-merged .mdr-block.mdr-removed {
-  text-decoration: line-through;
-  text-decoration-color: var(--mdr-removed-marker);
-}
+/*
+ * A whole removed block in the merged view is not struck through, which makes long paragraphs tiring to read: the
+ * − glyph, the red bar and background already say it is gone. Its text is muted, and a prose block ends with a small
+ * "removed" tag (--mdr-removed-tag). Removed words inside a modified block keep their strike-through.
+ */
+.mdr-merged .mdr-block.mdr-removed { color: color-mix(in srgb, var(--mdr-fg) 72%, var(--mdr-removed-bg)); }
 .mdr-merged .mdr-block.mdr-removed img { opacity: 0.5; }
+.mdr-merged .mdr-block.mdr-removed > :is(p, h1, h2, h3, h4, h5, h6):last-child::after,
+.mdr-merged li.mdr-block.mdr-removed:not(:has(> p:last-child))::after {
+  content: var(--mdr-removed-tag, "removed");
+  display: inline-block;
+  margin-inline-start: 0.6em;
+  padding: 0 0.6em;
+  vertical-align: 1px;
+  border: 1px solid var(--mdr-removed-marker);
+  border-radius: 10px;
+  color: color-mix(in srgb, var(--mdr-removed-marker) 60%, var(--mdr-fg));
+  font-family: var(--mdr-font);
+  font-size: calc(var(--mdr-font-size) * 0.8); font-weight: 400; font-style: normal; line-height: 1.5;
+}
+/* The old place of a move has its own note. */
+.mdr-merged .mdr-moved { --mdr-removed-tag: none; }
 
 /* ---------- Side-by-side view ---------- */
 /*
@@ -498,8 +514,7 @@ details.mdr-mermaid-source > summary, .mdr-diagram-toggle {
 }
 .mdr-mermaid-svg text.mdr-shape-added   { fill: var(--mdr-added-marker) !important; font-weight: 700; }
 .mdr-mermaid-svg text.mdr-shape-removed { fill: var(--mdr-removed-marker) !important; text-decoration: line-through; }
-/* In the merged view the old drawing is dimmed instead of struck through. */
-.mdr-merged .mdr-mermaid-old .mdr-mermaid.mdr-removed { text-decoration: none; }
+/* In the merged view the old drawing is dimmed. */
 .mdr-merged .mdr-mermaid-old .mdr-mermaid-svg { opacity: 0.6; }
 
 /* ---------- Math ---------- */
@@ -534,8 +549,8 @@ details.mdr-math-source > summary {
 }
 .mdr-math-row:has(> details.mdr-math-source[open]) > .mdr-side,
 .mdr-math-row:has(> details.mdr-math-source[open]) > .mdr-math-pair { display: none; }
-/* In the merged view the old formula is dimmed instead of struck through. */
-.mdr-merged .mdr-math-old .mdr-math-block.mdr-removed { text-decoration: none; opacity: 0.6; }
+/* In the merged view the old formula is dimmed. */
+.mdr-merged .mdr-math-old .mdr-math-block.mdr-removed { opacity: 0.6; }
 
 /* ---------- AsciiDoc structures (ADR 0006) ---------- */
 /*
@@ -701,8 +716,8 @@ a.mdr-moved-link { color: var(--mdr-link); text-decoration: none; }
 a.mdr-moved-link:hover { text-decoration: underline; }
 .mdr-moved.blk-removed .mdr-moved-link::before { content: "\21C5  "; }
 .mdr-moved.blk-added .mdr-moved-link::before { content: "\21C5  "; }
-/* The old place of a move is not deleted text: no strike-through, only dimmed. */
-.mdr-merged .mdr-moved.blk-removed .mdr-block { text-decoration: none; opacity: 0.6; }
+/* The old place of a move is not deleted text: only dimmed. */
+.mdr-merged .mdr-moved.blk-removed .mdr-block { opacity: 0.6; }
 
 /* ---------- Per-block action buttons ---------- */
 /*

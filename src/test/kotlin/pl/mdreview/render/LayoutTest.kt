@@ -112,6 +112,15 @@ class LayoutTest {
         }
     }
 
+    @Test
+    fun `a removed paragraph in the merged view is not struck through and carries a removed tag`() {
+        for (theme in listOf(Theme.LIGHT, Theme.DARK)) {
+            val m = measure(ViewMode.MERGED, theme)
+            assertEquals("none", m["removed.decoration"], "$m")
+            assertEquals("\"removed\"", m["removed.tag"], "$m")
+        }
+    }
+
     private companion object {
         /** One Chrome run per page: JUnit makes a new instance for every test, so the results live here. */
         val measured = mutableMapOf<Pair<ViewMode, Theme>, Map<String, String>>()
@@ -171,6 +180,11 @@ class LayoutTest {
                 var as = getComputedStyle(alert.closest('blockquote.mdr-alert'));
                 out.push('alert.borderLeft=' + as.borderLeftWidth);
                 out.push('alert.borderRight=' + as.borderRightWidth);
+              }
+              var removed = document.querySelector('.mdr-merged .mdr-block.mdr-removed > p');
+              if (removed) {
+                out.push('removed.decoration=' + getComputedStyle(removed.parentElement).textDecorationLine);
+                out.push('removed.tag=' + getComputedStyle(removed, '::after').content);
               }
               var pre = document.createElement('pre');
               pre.id = 'mdr-layout';

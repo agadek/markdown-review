@@ -23,7 +23,7 @@ only the plugin; AsciiDoc diffs also need the JetBrains AsciiDoc plugin, which s
 | FR-1 | Side-by-side comparison of the rendered old and new versions. | Shipped |
 | FR-2 | Blocks (headings, paragraphs, list items, table rows, code lines) aligned in rows across both sides; a side without a block keeps an empty placeholder of the same height. | Shipped |
 | FR-3 | Removed blocks on a red background, added blocks on green, changed words highlighted inside a modified block. | Shipped |
-| FR-4 | Merged view: one column, removed text red and struck through, added text green. | Shipped |
+| FR-4 | Merged view: one column, removed words red and struck through, removed blocks red, muted and tagged, added text green. | Shipped |
 | FR-6 | Navigation between changes (F7 / Shift+F7) and a change counter. | Shipped |
 | FR-7 | Ignore whitespace and source-only reflow, such as a re-wrapped paragraph. | Shipped (diff window settings menu) |
 | FR-9 | Compare any two Markdown or AsciiDoc files, not only VCS revisions (**Compare Rendered Files...**). | Shipped (P4.6) |

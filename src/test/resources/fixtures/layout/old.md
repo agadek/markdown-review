@@ -17,3 +17,5 @@ echo "build" # שלב ראשון
 
 > [!NOTE]
 > An alert that stays the same.
+
+A paragraph that is only in the old file.

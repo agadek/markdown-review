@@ -37,6 +37,7 @@ class MarkdownReviewSettings : PersistentStateComponent<MarkdownReviewSettings.S
         var renderMermaid: Boolean = true
         var renderMath: Boolean = true
         var showBlockActions: Boolean = true
+        var showLegend: Boolean = true
         var pairingThreshold: Double = DiffOptions.DEFAULT_PAIRING_THRESHOLD
         var customCssPath: String = ""
 
@@ -113,6 +114,11 @@ class MarkdownReviewSettings : PersistentStateComponent<MarkdownReviewSettings.S
     var showBlockActions: Boolean
         get() = state.showBlockActions
         set(value) { state.showBlockActions = value }
+
+    /** The legend of change markers and block gestures above the rendered diff, until its Got It button is clicked. */
+    var showLegend: Boolean
+        get() = state.showLegend
+        set(value) { state.showLegend = value }
 
     /** How similar a removed and an added block must be to show as one modified block (see [DiffOptions.pairingThreshold]). */
     var pairingThreshold: Double

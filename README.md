@@ -53,7 +53,8 @@ Tools menu. F7 and Shift+F7 move between changes; Ctrl/Cmd+click on a block open
 window opens the selected Markdown or AsciiDoc changes in the rendered viewer, even when diffs open with the text
 viewer by default.
 
-Right-click a block for **Go to Source**, **Open in Text Diff Here** and **Show History for This Block**. Open in Text
+Pointing at a block shows a small toolbar with Edit Source, Go to Source and the block menu, and a legend above the diff
+explains the markers until you click Got It. Right-click a block for **Go to Source**, **Open in Text Diff Here** and **Show History for This Block**. Open in Text
 Diff Here switches the window to the text viewer at the block's line; in a pull request window, that is where the
 comment gutter starts a review comment on the block. Show History for This Block lists only the commits that changed
 the block's lines, for a file under version control.

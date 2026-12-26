@@ -6,6 +6,14 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 
 ## [Unreleased]
 
+### Added
+
+- **Block toolbar on hover:** pointing at a block shows small buttons for Edit Source (on a side that can be edited),
+  Go to Source and the block menu, so these actions no longer depend on knowing the double-click, Ctrl/Cmd+click and
+  right-click gestures.
+- **Legend:** a line above the rendered diff explains the colors, glyphs and striped gaps and lists the block gestures.
+  Got It hides it; Settings | Tools | Markdown Review brings it back.
+
 ## [1.5.0] - 2026-12-11
 
 ### Added

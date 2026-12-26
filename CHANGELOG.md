@@ -19,6 +19,9 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 - **Changes no longer rely on color alone:** removed words are struck through and added words underlined in both
   views, and each changed block's bar carries a glyph: `+` added, `−` removed, `~` modified, `⇅` moved. The change type
   stays readable with red-green color blindness and in grayscale exports.
+- **Labelled gaps in the side-by-side view:** the empty space opposite an added, removed or moved block is now striped
+  and outlined in that change's colour, and the first gap of a run says where the block went ("Added on the right →",
+  "← Removed on the left"), so a gap no longer looks like a rendering glitch.
 
 ### Fixed
 

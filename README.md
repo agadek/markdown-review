@@ -26,7 +26,8 @@ diff window, so it works wherever the IDE shows a diff of an `.md` or `.adoc` fi
 - **Rendered (side by side).** The left and right versions are rendered in two columns, with blocks (headings,
   paragraphs, list items, table rows, code blocks) aligned in rows. Removed blocks have a red background, added ones
   a green background, and the other side keeps an empty placeholder of the same height. Inside changed blocks,
-  individual words are highlighted.
+  individual words are highlighted: removed words struck through, added ones underlined. Each changed block's bar
+  carries a glyph (`+` added, `−` removed, `~` modified, `⇅` moved), so the change type does not depend on color.
 - **Rendered (merged).** One column: removed parts red and struck through, added parts green. Handy for reading a
   large change quickly.
 - **Mermaid diagrams.** ` ```mermaid ` blocks are drawn as diagrams, offline, in the editor's light or dark theme.

@@ -81,6 +81,10 @@ class MarkdownReviewConfigurable : BoundConfigurable(MarkdownReviewBundle.messag
                     .comment(MarkdownReviewBundle.message("settings.show.block.actions.comment"))
             }
             row {
+                checkBox(MarkdownReviewBundle.message("settings.show.legend")).bindSelected(settings::showLegend)
+                    .comment(MarkdownReviewBundle.message("settings.show.legend.comment"))
+            }
+            row {
                 val asciiDocAvailable = AsciiDocSupport.isAvailable()
                 label(MarkdownReviewBundle.message(if (asciiDocAvailable) "settings.asciidoc.available" else "settings.asciidoc.missing"))
                 if (!asciiDocAvailable) {

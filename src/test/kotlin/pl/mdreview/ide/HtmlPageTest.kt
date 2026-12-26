@@ -35,6 +35,15 @@ class HtmlPageTest : BasePlatformTestCase() {
         assertTrue(html.endsWith("</body></html>"))
     }
 
+    fun `test a re-rendered page restores the scroll offset inside the block and the current change`() {
+        val diff = CoreMarkdownDiffRenderer().render(RenderRequest("# Title\n", "# Other title\n", ViewMode.SIDE_BY_SIDE))
+        val html = HtmlPage.build(diff, "void 0", 5, restoreOffset = 120, currentIdx = 3)
+        assertTrue(html.contains("mdr.restore(5, 120);"))
+        assertTrue(html.contains("mdr.markCurrent(3);"))
+        // A first page starts at the top with nothing marked.
+        assertTrue(page("a\n", "b\n").contains("mdr.restore(0, 0);\nmdr.markCurrent(-1);"))
+    }
+
     fun `test page without diagrams does not load mermaid`() {
         val html = page("# Title\n", "# Other title\n")
         assertFalse(html.contains("mdrDrawDiagrams("))

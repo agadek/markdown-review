@@ -6,6 +6,12 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 
 ## [Unreleased]
 
+### Fixed
+
+- **The view no longer jumps when it re-renders:** after an edit, a settings change or a theme switch, the rendered
+  view comes back at the same line instead of the top of the block, inside long tables and code blocks too, and the
+  change F7 last selected stays outlined.
+
 ## [1.5.0] - 2026-12-11
 
 ### Added

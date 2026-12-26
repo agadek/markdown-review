@@ -68,9 +68,19 @@ class MarkdownDiffPanel(parent: Disposable, private val onSourceClick: (side: St
     private val browser = JBCefBrowser()
     private val query = JBCefJSQuery.create(browser as JBCefBrowserBase)
 
-    /** Topmost visible block, kept so a re-render after an edit does not jump to the top. */
+    /**
+     * Topmost visible block and how far the page is scrolled past its top, in CSS pixels, kept so a re-render after
+     * an edit, a settings change or a theme switch keeps the same line on screen instead of jumping.
+     */
     @Volatile
     private var topIdx = 0
+
+    @Volatile
+    private var topOffset = 0
+
+    /** The block change navigation last marked current; a re-render marks it again while it is still a change. */
+    @Volatile
+    private var currentIdx = -1
     private var current: RenderedDiff? = null
     private var currentActions = BlockActions.NONE
     private var blockActionHandler: (BlockActionRequest) -> Unit = {}
@@ -101,7 +111,10 @@ class MarkdownDiffPanel(parent: Disposable, private val onSourceClick: (side: St
             }
             val parts = msg.split('|', limit = 4)
             when (parts[0]) {
-                "scroll" -> parts.getOrNull(1)?.toIntOrNull()?.let { topIdx = it }
+                "scroll" -> parts.getOrNull(1)?.toIntOrNull()?.let {
+                    topIdx = it
+                    topOffset = parts.getOrNull(2)?.toIntOrNull() ?: 0
+                }
                 "link" -> parts.getOrNull(1)?.takeIf(::isExternalLink)?.let(BrowserUtil::browse)
                 "edit" -> BlockActionRequest.parse(msg)?.let { request ->
                     // Saving closes the editor; the page that follows the edit replaces the one held back.
@@ -152,7 +165,7 @@ class MarkdownDiffPanel(parent: Disposable, private val onSourceClick: (side: St
         browser.loadHTML(
             HtmlPage.build(
                 diff, query.inject("msg"), topIdx, settings.loadRemoteImages, actions, settings.renderMath,
-                UserStylesheet.load(settings.customCssPath),
+                UserStylesheet.load(settings.customCssPath), topOffset, currentIdx,
             ),
         )
     }
@@ -201,7 +214,10 @@ class MarkdownDiffPanel(parent: Disposable, private val onSourceClick: (side: St
 
     private fun onEdt(action: () -> Unit) = ApplicationManager.getApplication().invokeLater(action, ModalityState.any())
 
-    override fun goTo(blockIdx: Int) = execute("mdr.goTo($blockIdx)")
+    override fun goTo(blockIdx: Int) {
+        currentIdx = blockIdx
+        execute("mdr.goTo($blockIdx)")
+    }
 }
 
 /** Whether a sanitized link should be opened by the system browser. URI schemes are case-insensitive. */

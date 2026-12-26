@@ -52,7 +52,7 @@ html, body { background: var(--md-bg, var(--mdr-bg)); color: var(--md-fg, var(--
 .mdr-block.mdr-modified { background: var(--md-modified-bg, transparent); }
 .mdr-empty { padding: 0.6em 0; }
 
-ul.mdr-li, ol.mdr-li { margin: 0; padding-left: calc(2.6em + var(--depth, 0) * 1.8em); }
+ul.mdr-li, ol.mdr-li { margin: 0; padding-inline-start: calc(2.6em + var(--depth, 0) * 1.8em); }
 ul.mdr-li > li > p, ol.mdr-li > li > p { margin: 0.15em 0; }
 ul.mdr-li > li.mdr-block > :first-child, ol.mdr-li > li.mdr-block > :first-child { margin-top: 0; }
 ul.mdr-li > li.mdr-block, ol.mdr-li > li.mdr-block { padding-top: 0.1em; padding-bottom: 0.1em; }
@@ -69,6 +69,12 @@ tr.mdr-block::before { content: none; display: none; }
 .mdr-codeline { padding: 0; }
 /* Room on the left of every code line for the change glyph, so changed and unchanged lines stay aligned. */
 .mdr-codeline > pre { margin: 0 !important; border-radius: 0; padding-top: 0; padding-bottom: 0; padding-left: 1.55em; }
+/*
+ * Each code line is its own block, so a long line would scroll on its own and could hide a change past the edge,
+ * with the other side scrolled differently. Long lines wrap instead, with continuations indented by two columns.
+ */
+.mdr-codeline > pre { overflow-x: visible; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mdr-codeline > pre .mdr-line { padding-left: calc(0.8em + 2ch); text-indent: -2ch; }
 .mdr-codeline.mdr-added > pre, .mdr-codeline.mdr-removed > pre { background: transparent; }
 .mdr-fm-line > pre { color: var(--mdr-muted); }
 

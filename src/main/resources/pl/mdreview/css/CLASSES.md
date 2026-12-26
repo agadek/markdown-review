@@ -19,8 +19,9 @@ Colors and fonts are CSS variables (`--mdr-bg`, `--mdr-fg`, `--mdr-added-bg`, `-
 | `mdr-merged` | together with `mdr-root` | Merged view (requirement 2). Removed: red background and strikethrough. |
 | `mdr-sbs-header` | `div` with two children | Sticky header with file names/revisions (left, right). |
 | `mdr-row` | `div` in `.mdr-sbs` | Grid row: exactly two `.mdr-side` + optional `.mdr-actions`. Matching blocks share a row, so they stay aligned. Attribute `data-block-id`. |
-| `mdr-side mdr-left` / `mdr-side mdr-right` | `div` in `.mdr-row` | Left (old) and right (new) cell of the row. |
-| `mdr-placeholder` | `div` in `.mdr-side` | Empty space on the side that lacks the block (added/removed). Hatched background. |
+| `mdr-side mdr-left` / `mdr-side mdr-right` | `div` in `.mdr-row` | Left (old) and right (new) cell of the row. Holding prose, it has `dir="auto"`, so right-to-left text runs right to left; the stylesheet uses logical properties (`padding-inline-start`, `inset-inline-start`), so bullets, quote bars and change bars move to the right with it. |
+| `mdr-placeholder` | `div` in `.mdr-side` | Empty space on the side that lacks the block (added/removed). Hatched and outlined in the colour of the change on the other side (added, removed or moved). |
+| `mdr-placeholder-label` | `span` in `.mdr-placeholder` | Says where the missing block went ("Added on the right →", "← Removed on the left"). Only the first placeholder of a run of plain added or removed rows has one; a moved block's gap has none, since the move note says it. |
 | `mdr-empty` | `div` | "No differences" / empty document message. |
 | `mdr-notice` | `div` | Boxed notice (e.g. JCEF unavailable, file too large). |
 
@@ -44,7 +45,7 @@ Additional block classes:
 | `mdr-current` | Currently selected change during navigation (F7 / Shift+F7): outline, buttons always visible. Can go on `.mdr-block` or `.mdr-row`. |
 | `mdr-frontmatter` | YAML front matter block (on `.mdr-block`, with `<pre><code>` inside). Shows a "front matter" label. |
 | `mdr-task` | Task list item (`li` with `<input type="checkbox" disabled>`). With `mdr-meta-changed` the checkbox is outlined. |
-| `mdr-alert-title` | Title line of a GitHub alert (`p`, its own block), e.g. "Note". A changed type carries `mdr-meta-changed`. |
+| `mdr-alert-title` | Title line of a GitHub alert (`p`, its own block), e.g. "Note", starting with an empty `span.mdr-alert-icon` that draws the type icon. The title has no word diff: a changed type carries `mdr-meta-changed`, drawn as a pill after the title. |
 | `mdr-footnote` | Footnote definition (`div`, its own block) with `id="mdr-fn-<side>-<label>"`; children `.mdr-fn-label` and `.mdr-fn-body`. |
 | `mdr-html` | Raw HTML block (`div`), sanitized; word marks on its visible text. A change only in the markup carries `mdr-meta-changed` ("HTML changed"). A single-block `<details>` inside renders `open` when the block changed. |
 | `mdr-comment` | HTML comment block (`div`, `title="HTML comment"`), child `.mdr-comment-text` drawn as `<!-- text -->`. An unchanged comment's row has the `hidden` attribute. |
@@ -92,6 +93,9 @@ A `<details>` element spanning several Markdown blocks is rendered as `<details 
 | `mdr-mermaid-drawn` / `mdr-mermaid-failed` | on `.mdr-mermaid`, added by the page script | Drawn: the source is hidden. Failed: the source stays visible under a `.mdr-mermaid-error` with Mermaid's message. |
 | `mdr-mermaid-row` | `.mdr-row` (side by side) or `.mdr-item` (merged) of a changed diagram | Starts with `details.mdr-mermaid-source`. In the merged view the drawings sit in `.mdr-mermaid-pair`: `.mdr-mermaid-old` (the old one, dimmed), then the new one. |
 | `mdr-mermaid-source` | `details` with a `summary` ("Show source changes") | Its `.mdr-mermaid-lines` hold the source line diff as nested rows or items without `data-idx`. While open, the drawings are hidden. The page script opens it when a drawing fails. |
+| `mdr-drawing-caption` | `div` before each drawing of a changed diagram or block formula | "Before" over the old drawing, "After" over the new one, in both views. |
+| `mdr-diagram-summary` | `div`, first in a `.mdr-mermaid-row`, added by the page script | "In the drawing:" and one `span.mdr-diagram-summary-added`, `-removed` or `-changed` per kind of change, each with its count. |
+| `mdr-shape-added`, `mdr-shape-removed`, `mdr-shape-changed` | SVG elements inside `.mdr-mermaid-svg`, added by the page script | A node, edge, actor or message only in the new drawing (added), only in the old one (removed), or a node whose text changed (changed, on both). Drawn as a coloured outline; removed ones are dashed. |
 
 ## Moved blocks
 

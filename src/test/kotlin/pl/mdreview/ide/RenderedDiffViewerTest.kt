@@ -17,16 +17,21 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.ActionManager
+import com.intellij.openapi.actionSystem.Separator
 import com.intellij.openapi.actionSystem.ToggleAction
 import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.ui.components.JBLabel
 import com.intellij.ui.jcef.JBCefApp
+import com.intellij.util.ui.UIUtil
+import pl.mdreview.api.BlockInfo
 import pl.mdreview.api.BlockStatus
 import pl.mdreview.api.DocumentFormat
 import pl.mdreview.api.RenderedDiff
 import pl.mdreview.api.ViewMode
+import javax.swing.JButton
 import javax.swing.JComponent
 import javax.swing.JPanel
 
@@ -98,6 +103,52 @@ class RenderedDiffViewerTest : BasePlatformTestCase() {
         val diff = view.shown.last()
         assertEquals(listOf(BlockStatus.MODIFIED), diff.changes.map { it.status })
         assertTrue(diff.bodyHtml.contains("data-side=\"left\""))
+    }
+
+    fun `test the status counts each kind of change and a move once`() {
+        fun block(idx: Int, status: BlockStatus, movedFrom: Int? = null, movedTo: Int? = null) =
+            BlockInfo(idx, status, null, null, movedFrom = movedFrom, movedTo = movedTo)
+        val changes = listOf(
+            block(1, BlockStatus.ADDED),
+            block(2, BlockStatus.ADDED),
+            block(3, BlockStatus.MODIFIED),
+            block(4, BlockStatus.REMOVED, movedTo = 7),
+            block(7, BlockStatus.ADDED, movedFrom = 4),
+        )
+        assertEquals(listOf("2 added", "1 modified", "1 moved"), RenderedDiffViewer.changeSummary(changes))
+        assertEmpty(RenderedDiffViewer.changeSummary(emptyList()))
+    }
+
+    fun `test a file over the size limit shows its size and renders anyway on request`() {
+        val settings = MarkdownReviewSettings.getInstance()
+        val lines = settings.largeFileLines
+        settings.largeFileLines = 3
+        try {
+            val request = SimpleDiffRequest("test", content("old.md", "# A\n\none\n\ntwo\n"), content("new.md", "# A\n\none\n\nthree\n"), "old", "new")
+            val (viewer, view) = open(request, ViewMode.SIDE_BY_SIDE)
+            waitFor { UIUtil.findComponentOfType(viewer.component, EmptyStatePanel::class.java) != null }
+            val notice = UIUtil.findComponentOfType(viewer.component, EmptyStatePanel::class.java)!!
+            assertEquals("File too large to render", notice.titleLabel.text)
+            val details = UIUtil.findComponentsOfType(notice, JBLabel::class.java).map { it.text.orEmpty() }
+            assertTrue(details.toString(), details.any { it.contains("Left: 6 lines, 1 KB") && it.contains("Right: 6 lines, 1 KB") })
+            assertTrue(details.toString(), details.any { it.contains("Limit: 3 lines") })
+            assertEmpty(view.shown)
+
+            UIUtil.findComponentsOfType(notice, JButton::class.java).single { it.text == "Render Anyway" }.doClick()
+            waitFor { view.shown.isNotEmpty() }
+        } finally {
+            settings.largeFileLines = lines
+        }
+    }
+
+    fun `test a failed render says what failed and offers a retry`() {
+        val request = SimpleDiffRequest("test", content("old.md", "old\n"), content("new.md", "new\n"), "old", "new")
+        val (viewer, _) = open(request, ViewMode.SIDE_BY_SIDE)
+        val notice = viewer.createErrorNotice(IllegalStateException("unclosed table at line 214"))
+        assertEquals("Could not render this diff", notice.titleLabel.text)
+        val details = UIUtil.findComponentsOfType(notice, JBLabel::class.java).map { it.text.orEmpty() }
+        assertTrue(details.toString(), details.contains("IllegalStateException: unclosed table at line 214"))
+        assertTrue(UIUtil.findComponentsOfType(notice, JButton::class.java).any { it.text == "Retry" })
     }
 
     fun `test AsciiDoc waits for the renderer before the first render`() {
@@ -207,6 +258,23 @@ class RenderedDiffViewerTest : BasePlatformTestCase() {
         assertEquals(listOf(changes[0], changes[1], changes[0]), view.visited)
     }
 
+    fun `test the current change follows its block when the page re-renders`() {
+        val right = content("q.md", "one changed\n\ntwo\n\nthree changed\n")
+        val request = SimpleDiffRequest("test", content("p.md", "one\n\ntwo\n\nthree\n"), right, "p", "q")
+        val (viewer, view) = open(request, ViewMode.SIDE_BY_SIDE)
+        waitFor { view.shown.isNotEmpty() }
+        val (next, _) = viewer.navigationActions
+        next.perform()
+        next.perform()
+        assertFalse(next.isEnabledNow())
+
+        // A new change before the current one: the current change is still the last block, now the third change.
+        WriteCommandAction.runWriteCommandAction(project) { right.document.setText("one changed\n\ntwo changed\n\nthree changed\n") }
+        waitFor { view.shown.size >= 2 }
+        assertEquals(3, view.shown.last().changes.size)
+        assertFalse(next.isEnabledNow())
+    }
+
     fun `test change navigation is bound to the shortcuts of the diff actions`() {
         val request = SimpleDiffRequest("test", content("r.md", "a\n"), content("s.md", "b\n"), "r", "s")
         val (viewer, _) = open(request, ViewMode.SIDE_BY_SIDE)
@@ -243,9 +311,14 @@ class RenderedDiffViewerTest : BasePlatformTestCase() {
         val viewer = RenderedDiffViewer(TestDiffContext(project), request, ViewMode.SIDE_BY_SIDE) { _, _ -> RecordingView() }
         Disposer.register(testRootDisposable, Disposable { viewer.dispose() })
         val toolbar = viewer.init()
+        val actions = toolbar.toolbarActions!!
+        // Previous and Next Change come first, then a separator.
+        assertEquals(viewer.navigationActions.reversed(), actions.take(2))
+        assertEquals(listOf("Previous Change", "Next Change"), names(actions.take(2)))
+        assertTrue(actions[2] is Separator)
         assertEquals(
             listOf<AnAction>(viewer.showWholeFileAction, viewer.exportGroup, viewer.settingsAction),
-            toolbar.toolbarActions,
+            actions.drop(3),
         )
         assertEquals("Show Whole File", viewer.showWholeFileAction.templatePresentation.text)
         assertEquals("Settings", viewer.settingsAction.templatePresentation.text)

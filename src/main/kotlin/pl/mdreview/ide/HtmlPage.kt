@@ -27,6 +27,8 @@ object HtmlPage {
      * @param actions block buttons to add to every block with an edit region (FR-12).
      * @param renderMath draw formulas with the bundled KaTeX (P2.8); off, they stay monospace source.
      * @param userCss the custom stylesheet ([UserStylesheet]), applied after every other style (P3.6).
+     * @param restoreOffset how far, in CSS pixels, the page was scrolled past the top of block [restoreIdx].
+     * @param currentIdx the block that change navigation marked current on the page this one replaces, or -1.
      * @param legend show the legend of change markers and block gestures above the diff, until dismissed.
      */
     fun build(
@@ -37,6 +39,8 @@ object HtmlPage {
         actions: BlockActions = BlockActions.NONE,
         renderMath: Boolean = true,
         userCss: String? = null,
+        restoreOffset: Int = 0,
+        currentIdx: Int = -1,
         legend: Boolean = false,
     ): String {
         val nonce = UUID.randomUUID().toString().replace("-", "")
@@ -56,8 +60,10 @@ object HtmlPage {
             <script nonce="$nonce">
             window.mdrSend = function(msg) { $queryJs };
             $BRIDGE_JS
-            mdr.restore($restoreIdx);
+            mdr.restore($restoreIdx, $restoreOffset);
+            mdr.markCurrent($currentIdx);
             mdr.setStamp(${jsString(actions.stamp)});
+            ${overviewJs()}
             ${hintsJs(actions, legend)}
             ${actionsJs(diff, actions)}
             </script>
@@ -108,13 +114,24 @@ object HtmlPage {
         if (!diff.bodyHtml.contains(MERMAID_CLASS)) return ""
         val theme = if (isDark()) "dark" else "default"
         return "<script nonce=\"$nonce\">" + mermaidJs + "</script>\n" +
-            "<script nonce=\"$nonce\">" + MERMAID_RUN_JS + "mdrDrawDiagrams('$theme', $restoreIdx);</script>"
+            "<script nonce=\"$nonce\">" + MERMAID_RUN_JS + MERMAID_COMPARE_JS +
+            "mdrDrawDiagrams('$theme', $restoreIdx, ${diagramLabelsJs()});</script>"
     }
+
+    /** Texts for the line over a changed diagram; `{0}` is the count. */
+    internal fun diagramLabelsJs(): String =
+        listOf("added", "removed", "changed", "title", "none")
+            .joinToString(", ", "{", "}") { "$it: ${jsString(MarkdownReviewBundle.message("diagram.summary.$it"))}" }
 
     /** `mermaid.min.js`, pinned in `src/main/resources/pl/mdreview/mermaid` (see THIRD_PARTY_NOTICES.md). */
     private val mermaidJs: String by lazy { inlineScript(MERMAID_JS) }
 
     private fun isDark() = ColorUtil.isDark(EditorColorsManager.getInstance().globalScheme.defaultBackground)
+
+    /** The overview strip on the page's right edge: one mark per change, named by its type in the tooltip. */
+    fun overviewJs(): String =
+        listOf("added", "removed", "modified", "moved")
+            .joinToString(", ", "mdr.overview({", "});") { "$it: ${jsString(MarkdownReviewBundle.message("change.$it"))}" }
 
     /**
      * The labels of the block toolbar that hover shows (edit source, go to source, more actions) and, while
@@ -296,7 +313,7 @@ object HtmlPage {
      * restored position is applied again at the end unless the user has scrolled meanwhile.
      */
     private const val MERMAID_RUN_JS = """
-        function mdrDrawDiagrams(theme, restoreIdx) {
+        function mdrDrawDiagrams(theme, restoreIdx, labels) {
           var moved = false;
           ['wheel', 'keydown', 'mousedown', 'touchstart'].forEach(function(t) {
             window.addEventListener(t, function() { moved = true; }, {once: true, passive: true});
@@ -306,7 +323,11 @@ object HtmlPage {
           var blocks = Array.prototype.slice.call(document.querySelectorAll('.mdr-mermaid'));
           var n = 0;
           function next() {
-            if (n >= blocks.length) { if (!moved) mdr.restore(restoreIdx); return; }
+            if (n >= blocks.length) {
+              mdrCompareDiagrams(labels);
+              if (!moved) mdr.restore(restoreIdx);
+              return;
+            }
             var el = blocks[n];
             var id = 'mdr-mermaid-' + n++;
             var code = el.querySelector('.mdr-mermaid-code');
@@ -338,6 +359,73 @@ object HtmlPage {
         }
     """
 
+    /**
+     * Marks what changed between the old and the new drawing of each changed diagram: a node, edge, actor
+     * or message only in the new drawing gets `mdr-shape-added`, one only in the old drawing gets
+     * `mdr-shape-removed`, and a node whose text changed gets `mdr-shape-changed` in both. Nodes and edges
+     * are matched by the id Mermaid derives from the diagram source (`flowchart-A`, `L_A_B`, `classId-Foo`,
+     * `state-Idle`, `entity-USER`), with the per-drawing prefix and counter removed; actors and messages of
+     * a sequence diagram by their text, and by how many there are when a label repeats. A line above the
+     * row counts the changes.
+     */
+    private const val MERMAID_COMPARE_JS = """
+        function mdrShapeKey(el, svgId) {
+          var id = el.id || '';
+          if (svgId && id.indexOf(svgId + '-') === 0) id = id.slice(svgId.length + 1);
+          return id.replace(/-\d+$/, '').replace(/^(L_.*)_\d+$/, '$1');
+        }
+        function mdrShapes(drawing) {
+          var svg = drawing.querySelector('.mdr-mermaid-svg > svg');
+          if (!svg) return null;
+          var shapes = {};
+          function add(key, el, text) {
+            var s = shapes[key] || (shapes[key] = {els: [], text: text});
+            s.els.push(el);
+          }
+          svg.querySelectorAll('g.node[id]').forEach(function(g) { add('n:' + mdrShapeKey(g, svg.id), g, g.textContent.trim()); });
+          svg.querySelectorAll('path.flowchart-link[id]').forEach(function(p) { add('e:' + mdrShapeKey(p, svg.id), p, ''); });
+          svg.querySelectorAll('text.actor, text.messageText').forEach(function(t) { add('t:' + t.textContent.trim(), t, ''); });
+          return shapes;
+        }
+        function mdrCompareDiagrams(labels) {
+          document.querySelectorAll('.mdr-mermaid-row').forEach(function(row) {
+            var drawings = row.querySelectorAll(':scope > .mdr-side .mdr-mermaid, :scope > .mdr-mermaid-pair .mdr-mermaid');
+            if (drawings.length !== 2) return;
+            var before = mdrShapes(drawings[0]), after = mdrShapes(drawings[1]);
+            if (!before || !after) return;
+            var count = {added: 0, removed: 0, changed: 0};
+            function mark(els, cls) { els.forEach(function(el) { el.classList.add(cls); }); }
+            Object.keys(after).forEach(function(k) {
+              if (!before[k]) { mark(after[k].els, 'mdr-shape-added'); count.added++; }
+              else if (before[k].text !== after[k].text) {
+                mark(before[k].els, 'mdr-shape-changed'); mark(after[k].els, 'mdr-shape-changed'); count.changed++;
+              } else {
+                // Messages and actors are keyed by text, so a repeated label shares a key: compare how many there are.
+                var extra = after[k].els.length - before[k].els.length;
+                if (extra > 0) { mark(after[k].els.slice(-extra), 'mdr-shape-added'); count.added += extra; }
+                if (extra < 0) { mark(before[k].els.slice(extra), 'mdr-shape-removed'); count.removed -= extra; }
+              }
+            });
+            Object.keys(before).forEach(function(k) {
+              if (!after[k]) { mark(before[k].els, 'mdr-shape-removed'); count.removed++; }
+            });
+            var line = document.createElement('div');
+            line.className = 'mdr-diagram-summary';
+            var title = document.createElement('span');
+            title.textContent = count.added + count.removed + count.changed ? labels.title : labels.none;
+            line.appendChild(title);
+            ['added', 'removed', 'changed'].forEach(function(kind) {
+              if (!count[kind]) return;
+              var part = document.createElement('span');
+              part.className = 'mdr-diagram-summary-' + kind;
+              part.textContent = labels[kind].replace('{0}', count[kind]);
+              line.appendChild(part);
+            });
+            row.insertBefore(line, row.firstChild);
+          });
+        }
+    """
+
     private const val PANEL_CSS = """
         .mdr-current, .mdr-current > [data-side] { outline: 2px solid var(--md-link); outline-offset: -2px; }
         [data-side][data-line] { cursor: text; }
@@ -353,9 +441,20 @@ object HtmlPage {
         }
         .mdr-editor-hint { margin-top: 2px; font-size: 0.8em; color: var(--md-muted); }
         .mdr-editor-refused { color: var(--md-alert-caution); }
+        /* The overview strip: where the changes are in the whole document, like the editor's error stripe. */
+        .mdr-overview {
+          position: fixed; top: 0; right: 0; bottom: 0; width: 9px; z-index: 4;
+          background: color-mix(in srgb, var(--md-fg) 5%, transparent);
+        }
+        .mdr-overview-tick { position: absolute; left: 1px; right: 1px; min-height: 3px; border-radius: 1px; cursor: pointer; }
+        .mdr-overview-tick:hover { left: 0; right: 0; }
+        .mdr-overview-added { background: var(--mdr-added-marker); }
+        .mdr-overview-removed { background: var(--mdr-removed-marker); }
+        .mdr-overview-modified { background: var(--mdr-modified-marker); }
+        .mdr-overview-moved { background: var(--mdr-moved-marker); }
         /* The block toolbar that hover shows: edit source, go to source, more actions. */
         .mdr-hover {
-          position: absolute; top: 2px; right: 4px; z-index: 3; display: flex; gap: 2px; padding: 2px;
+          position: absolute; top: 2px; inset-inline-end: 4px; z-index: 3; display: flex; gap: 2px; padding: 2px;
           background: var(--mdr-button-bg); border: 1px solid var(--mdr-button-border); border-radius: 6px;
           box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
         }
@@ -376,12 +475,12 @@ object HtmlPage {
         .mdr-legend-item { display: inline-flex; align-items: center; gap: 5px; color: var(--md-fg); }
         .mdr-legend-swatch {
           display: inline-grid; place-items: center; width: 16px; height: 16px; box-sizing: border-box;
-          border-left: 3px solid transparent; border-radius: 3px; font-size: 11px; font-weight: 700;
+          border-inline-start: 3px solid transparent; border-radius: 3px; font-size: 11px; font-weight: 700;
         }
-        .mdr-legend-added .mdr-legend-swatch { background: var(--md-added-bg); border-left-color: var(--mdr-added-marker); color: var(--mdr-added-marker); }
-        .mdr-legend-removed .mdr-legend-swatch { background: var(--md-removed-bg); border-left-color: var(--mdr-removed-marker); color: var(--mdr-removed-marker); }
-        .mdr-legend-modified .mdr-legend-swatch { background: var(--md-modified-bg); border-left-color: var(--mdr-modified-marker); color: var(--mdr-modified-marker); }
-        .mdr-legend-moved .mdr-legend-swatch { border-left-color: var(--mdr-moved-marker); color: var(--mdr-moved-marker); }
+        .mdr-legend-added .mdr-legend-swatch { background: var(--md-added-bg); border-inline-start-color: var(--mdr-added-marker); color: var(--mdr-added-marker); }
+        .mdr-legend-removed .mdr-legend-swatch { background: var(--md-removed-bg); border-inline-start-color: var(--mdr-removed-marker); color: var(--mdr-removed-marker); }
+        .mdr-legend-modified .mdr-legend-swatch { background: var(--md-modified-bg); border-inline-start-color: var(--mdr-modified-marker); color: var(--mdr-modified-marker); }
+        .mdr-legend-moved .mdr-legend-swatch { border-inline-start-color: var(--mdr-moved-marker); color: var(--mdr-moved-marker); }
         .mdr-legend-placeholder .mdr-legend-swatch { background: repeating-linear-gradient(-45deg, transparent 0 3px, var(--md-muted) 3px 4px); opacity: 0.6; }
         .mdr-legend-hints { flex: 1 1 auto; }
         .mdr-legend-dismiss {
@@ -391,17 +490,18 @@ object HtmlPage {
         .mdr-legend-dismiss:hover { background: var(--mdr-button-hover); }
         /* Printing (PDF export) keeps the diff colors and leaves out what only works in the IDE. */
         * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        @media print { .mdr-actions, .mdr-editor, .mdr-hover, .mdr-legend { display: none !important; } .mdr-current, .mdr-current > [data-side] { outline: none; } }
+        @media print { .mdr-actions, .mdr-editor, .mdr-overview, .mdr-hover, .mdr-legend { display: none !important; } .mdr-current, .mdr-current > [data-side] { outline: none; } }
     """
 
     /**
      * Messages to Kotlin are `action|arg|arg` strings:
-     * `scroll|<idx>` topmost visible block, `source|<side>|<line>` Ctrl/Cmd+click on a block,
-     * `link|<href>` external link click, `edit|<revert|apply>|<idx>|<stamp>` a block button click,
+     * `scroll|<idx>|<offset>` topmost visible block and how many CSS pixels of it are scrolled past the top,
+     * `source|<side>|<line>` Ctrl/Cmd+click on a block, `link|<href>` external link click, `edit|<revert|apply>|<idx>|<stamp>` a block button click,
      * `open|<side>|<idx>|<stamp>` a double-click that asks for a block's source (answered with `mdr.openEditor`),
      * `edit|edit-<side>|<idx>|<stamp>|<markdown>` saving the editor, `closed` the editor closed without saving,
      * `menu|<side>|<idx>|<stamp>|<x>|<y>` a right-click on a block, at the given point of the page,
      * `export|<html>` the page as drawn, without scripts and block controls, for [HtmlExport] (P3.6),
+     * `goto|<idx>` a click on a change's mark in the overview strip, after the page scrolled to it.
      * `legend|hide` the legend's dismiss button was clicked.
      */
     private const val BRIDGE_JS = """
@@ -411,14 +511,17 @@ object HtmlPage {
           function reveal(el) {
             for (var p = el.parentElement; p; p = p.parentElement) if (p.tagName === 'DETAILS') p.open = true;
           }
-          var scrollTimer = null;
+          var scrollTimer = null, restoreAt = null;
           window.addEventListener('scroll', function() {
             clearTimeout(scrollTimer);
             scrollTimer = setTimeout(function() {
               var blocks = document.querySelectorAll('[data-idx]');
               for (var i = 0; i < blocks.length; i++) {
                 var r = box(blocks[i]).getBoundingClientRect();
-                if (r.bottom > 0) { mdrSend('scroll|' + blocks[i].getAttribute('data-idx')); return; }
+                if (r.bottom > 0) {
+                  mdrSend('scroll|' + blocks[i].getAttribute('data-idx') + '|' + Math.max(0, Math.round(-r.top)));
+                  return;
+                }
               }
             }, 150);
           });
@@ -534,6 +637,49 @@ object HtmlPage {
           });
           return {
             setStamp: function(pageStamp) { stamp = pageStamp; },
+            overview: function(labels) {
+              var strip = document.createElement('div');
+              strip.className = 'mdr-overview';
+              strip.setAttribute('aria-hidden', 'true');
+              document.body.appendChild(strip);
+              function kind(el) {
+                if (el.classList.contains('mdr-moved')) return 'moved';
+                var m = /\bblk-(added|removed|modified)\b/.exec(el.className);
+                return m && m[1];
+              }
+              function draw() {
+                strip.textContent = '';
+                var total = document.documentElement.scrollHeight;
+                var rows = document.querySelectorAll('[data-idx]');
+                for (var i = 0; i < rows.length; i++) {
+                  var type = kind(rows[i]);
+                  var el = box(rows[i]);
+                  if (!type || !el.getClientRects().length) continue;
+                  var r = el.getBoundingClientRect();
+                  var tick = document.createElement('div');
+                  tick.className = 'mdr-overview-tick mdr-overview-' + type;
+                  tick.style.top = ((r.top + window.scrollY) / total * 100) + '%';
+                  tick.style.height = (r.height / total * 100) + '%';
+                  tick.title = labels[type] + ': ' + (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+                  tick.setAttribute('data-goto', rows[i].getAttribute('data-idx'));
+                  strip.appendChild(tick);
+                }
+              }
+              strip.addEventListener('click', function(e) {
+                var tick = e.target.closest('[data-goto]');
+                if (!tick) return;
+                var idx = tick.getAttribute('data-goto');
+                mdr.goTo(idx);
+                mdrSend('goto|' + idx);
+              });
+              // Diagrams, formulas, images and folds change the page's height after the first layout.
+              var pending = null;
+              new ResizeObserver(function() {
+                clearTimeout(pending);
+                pending = setTimeout(draw, 100);
+              }).observe(document.body);
+              draw();
+            },
             hints: function(spec) {
               hintText = spec;
               if (!spec.legend || document.querySelector('.mdr-legend')) return;
@@ -646,7 +792,7 @@ object HtmlPage {
             },
             snapshot: function() {
               var doc = document.documentElement.cloneNode(true);
-              var drop = doc.querySelectorAll('script, .mdr-actions, .mdr-editor, .mdr-hover, .mdr-legend');
+              var drop = doc.querySelectorAll('script, .mdr-actions, .mdr-editor, .mdr-overview, .mdr-hover, .mdr-legend');
               for (var i = 0; i < drop.length; i++) drop[i].remove();
               ['mdr-current', 'mdr-editing', 'mdr-gutter', 'mdr-gutter-wide'].forEach(function(cls) {
                 var marked = doc.querySelectorAll('.' + cls);
@@ -654,9 +800,20 @@ object HtmlPage {
               });
               mdrSend('export|' + '<!DOCTYPE html>\n' + doc.outerHTML);
             },
-            restore: function(idx) {
-              var el = idx > 0 ? block(idx) : null;
-              if (el) { reveal(el); box(el).scrollIntoView({block: 'start'}); }
+            // Called again after diagrams and formulas change row heights, with only the block: the offset stays.
+            restore: function(idx, offset) {
+              if (offset === undefined) offset = restoreAt && restoreAt[0] === idx ? restoreAt[1] : 0;
+              else restoreAt = [idx, offset];
+              var el = idx > 0 || offset > 0 ? block(idx) : null;
+              if (!el) return;
+              reveal(el);
+              box(el).scrollIntoView({block: 'start'});
+              if (offset > 0) window.scrollBy(0, offset);
+            },
+            // Keeps the change navigation outline across a re-render, without scrolling, while the block is a change.
+            markCurrent: function(idx) {
+              var el = idx >= 0 ? block(idx) : null;
+              if (el && /\bblk-(added|removed|modified)\b/.test(el.className)) el.classList.add('mdr-current');
             }
           };
         })();

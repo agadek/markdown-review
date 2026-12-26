@@ -454,7 +454,7 @@ object HtmlPage {
         .mdr-overview-moved { background: var(--mdr-moved-marker); }
         /* The block toolbar that hover shows: edit source, go to source, more actions. */
         .mdr-hover {
-          position: absolute; top: 2px; right: 4px; z-index: 3; display: flex; gap: 2px; padding: 2px;
+          position: absolute; top: 2px; inset-inline-end: 4px; z-index: 3; display: flex; gap: 2px; padding: 2px;
           background: var(--mdr-button-bg); border: 1px solid var(--mdr-button-border); border-radius: 6px;
           box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
         }
@@ -475,12 +475,12 @@ object HtmlPage {
         .mdr-legend-item { display: inline-flex; align-items: center; gap: 5px; color: var(--md-fg); }
         .mdr-legend-swatch {
           display: inline-grid; place-items: center; width: 16px; height: 16px; box-sizing: border-box;
-          border-left: 3px solid transparent; border-radius: 3px; font-size: 11px; font-weight: 700;
+          border-inline-start: 3px solid transparent; border-radius: 3px; font-size: 11px; font-weight: 700;
         }
-        .mdr-legend-added .mdr-legend-swatch { background: var(--md-added-bg); border-left-color: var(--mdr-added-marker); color: var(--mdr-added-marker); }
-        .mdr-legend-removed .mdr-legend-swatch { background: var(--md-removed-bg); border-left-color: var(--mdr-removed-marker); color: var(--mdr-removed-marker); }
-        .mdr-legend-modified .mdr-legend-swatch { background: var(--md-modified-bg); border-left-color: var(--mdr-modified-marker); color: var(--mdr-modified-marker); }
-        .mdr-legend-moved .mdr-legend-swatch { border-left-color: var(--mdr-moved-marker); color: var(--mdr-moved-marker); }
+        .mdr-legend-added .mdr-legend-swatch { background: var(--md-added-bg); border-inline-start-color: var(--mdr-added-marker); color: var(--mdr-added-marker); }
+        .mdr-legend-removed .mdr-legend-swatch { background: var(--md-removed-bg); border-inline-start-color: var(--mdr-removed-marker); color: var(--mdr-removed-marker); }
+        .mdr-legend-modified .mdr-legend-swatch { background: var(--md-modified-bg); border-inline-start-color: var(--mdr-modified-marker); color: var(--mdr-modified-marker); }
+        .mdr-legend-moved .mdr-legend-swatch { border-inline-start-color: var(--mdr-moved-marker); color: var(--mdr-moved-marker); }
         .mdr-legend-placeholder .mdr-legend-swatch { background: repeating-linear-gradient(-45deg, transparent 0 3px, var(--md-muted) 3px 4px); opacity: 0.6; }
         .mdr-legend-hints { flex: 1 1 auto; }
         .mdr-legend-dismiss {

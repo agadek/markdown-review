@@ -233,7 +233,7 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
                     else -> Triple(block.right!!, "right", InlineMarks.NONE)
                 }
                 sb.append("<div class=\"mdr-item blk-").append(status).append(moved).append("\"").append(idx).append(hidden(block)).append(" data-side=\"").append(side)
-                    .append("\" data-line=\"").append(content.source.startLine).append("\">")
+                    .append("\" data-line=\"").append(content.source.startLine).append("\"").append(direction(content)).append(">")
                 val note = if (block.status == DiffStatus.MODIFIED) changeNote(block, links) else null
                 val contentLinks = if (side == "right") links else LinkChanges.Result.NONE
                 sb.append(
@@ -299,6 +299,14 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
         }
     }
 
+    /**
+     * `dir="auto"` for a block of prose, so a right-to-left paragraph, heading or list item is laid out right to left
+     * (its change bar on the right, its full stop on the left) while the rest of the side stays as it is. Code,
+     * diagrams, formulas and table rows keep the page direction: code reads left to right, and a table's columns
+     * must line up from row to row.
+     */
+    private fun direction(content: Block): String = if (content.kind in PROSE_KINDS) " dir=\"auto\"" else ""
+
     private fun caption(text: String) = "<div class=\"mdr-drawing-caption\">${escape(text)}</div>"
 
     /** An unchanged HTML comment is invisible, like in the rendered document. */
@@ -336,7 +344,7 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
             return "$open><div class=\"mdr-placeholder\">$label</div></div>"
         }
         val inner = renderBlock(content, status, marks, side, note, links.nodeLinks(side), links.htmlLinks(side))
-        return "$open data-line=\"${content.source.startLine}\">" + caption + frame(quote(inner, content.context), content, bounds) + after + "</div>"
+        return "$open data-line=\"${content.source.startLine}\"${direction(content)}>" + caption + frame(quote(inner, content.context), content, bounds) + after + "</div>"
     }
 
     /** Wraps a block in its quotes; inside a GitHub alert the outermost quote carries the alert's classes. */
@@ -1143,6 +1151,12 @@ class DiffHtmlRenderer(private val options: RenderOptions = RenderOptions()) {
 
         /** Kinds drawn by the page script, whose changes show both drawings and a toggle to the source diff. */
         private val DRAWN_KINDS = setOf(BlockKind.MERMAID, BlockKind.MATH)
+
+        /** Blocks of running text, which follow the direction of their own first letters (see `direction`). */
+        private val PROSE_KINDS = setOf(
+            BlockKind.HEADING, BlockKind.PARAGRAPH, BlockKind.LIST_ITEM, BlockKind.HTML, BlockKind.FOOTNOTE,
+            BlockKind.ALERT, BlockKind.DETAILS, BlockKind.BLOCK_TITLE, BlockKind.DESCRIPTION_TERM,
+        )
 
         /**
          * The parser's extensions minus footnotes: their renderer collects definitions at the end of the

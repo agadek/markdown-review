@@ -19,7 +19,7 @@ Colors and fonts are CSS variables (`--mdr-bg`, `--mdr-fg`, `--mdr-added-bg`, `-
 | `mdr-merged` | together with `mdr-root` | Merged view (requirement 2). Removed: red background and strikethrough. |
 | `mdr-sbs-header` | `div` with two children | Sticky header with file names/revisions (left, right). |
 | `mdr-row` | `div` in `.mdr-sbs` | Grid row: exactly two `.mdr-side` + optional `.mdr-actions`. Matching blocks share a row, so they stay aligned. Attribute `data-block-id`. |
-| `mdr-side mdr-left` / `mdr-side mdr-right` | `div` in `.mdr-row` | Left (old) and right (new) cell of the row. |
+| `mdr-side mdr-left` / `mdr-side mdr-right` | `div` in `.mdr-row` | Left (old) and right (new) cell of the row. Holding prose, it has `dir="auto"`, so right-to-left text runs right to left; the stylesheet uses logical properties (`padding-inline-start`, `inset-inline-start`), so bullets, quote bars and change bars move to the right with it. |
 | `mdr-placeholder` | `div` in `.mdr-side` | Empty space on the side that lacks the block (added/removed). Hatched and outlined in the colour of the change on the other side (added, removed or moved). |
 | `mdr-placeholder-label` | `span` in `.mdr-placeholder` | Says where the missing block went ("Added on the right →", "← Removed on the left"). Only the first placeholder of a run of plain added or removed rows has one; a moved block's gap has none, since the move note says it. |
 | `mdr-empty` | `div` | "No differences" / empty document message. |

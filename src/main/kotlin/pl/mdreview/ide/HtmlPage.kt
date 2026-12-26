@@ -27,6 +27,7 @@ object HtmlPage {
      * @param actions block buttons to add to every block with an edit region (FR-12).
      * @param renderMath draw formulas with the bundled KaTeX (P2.8); off, they stay monospace source.
      * @param userCss the custom stylesheet ([UserStylesheet]), applied after every other style (P3.6).
+     * @param legend show the legend of change markers and block gestures above the diff, until dismissed.
      */
     fun build(
         diff: RenderedDiff,
@@ -36,6 +37,7 @@ object HtmlPage {
         actions: BlockActions = BlockActions.NONE,
         renderMath: Boolean = true,
         userCss: String? = null,
+        legend: Boolean = false,
     ): String {
         val nonce = UUID.randomUUID().toString().replace("-", "")
         val math = renderMath && diff.bodyHtml.contains(MATH_CLASS)
@@ -56,6 +58,7 @@ object HtmlPage {
             $BRIDGE_JS
             mdr.restore($restoreIdx);
             mdr.setStamp(${jsString(actions.stamp)});
+            ${hintsJs(actions, legend)}
             ${actionsJs(diff, actions)}
             </script>
             </body></html>
@@ -112,6 +115,24 @@ object HtmlPage {
     private val mermaidJs: String by lazy { inlineScript(MERMAID_JS) }
 
     private fun isDark() = ColorUtil.isDark(EditorColorsManager.getInstance().globalScheme.defaultBackground)
+
+    /**
+     * The labels of the block toolbar that hover shows (edit source, go to source, more actions) and, while
+     * [legend], the legend of change markers and block gestures above the diff.
+     */
+    fun hintsJs(actions: BlockActions, legend: Boolean): String {
+        val click = if (SystemInfo.isMac) "Cmd" else "Ctrl"
+        fun text(key: String, vararg params: Any) = jsString(MarkdownReviewBundle.message(key, *params))
+        val hints = buildList {
+            if (actions.edits) add(MarkdownReviewBundle.message("legend.hint.edit"))
+            add(MarkdownReviewBundle.message("legend.hint.source", click))
+            add(MarkdownReviewBundle.message("legend.hint.menu"))
+        }.joinToString(" \u00B7 ")
+        return "mdr.hints({legend: $legend, edit: ${text("hover.edit")}, source: ${text("hover.source", click)}, " +
+            "more: ${text("hover.more")}, added: ${text("legend.added")}, removed: ${text("legend.removed")}, " +
+            "modified: ${text("legend.modified")}, moved: ${text("legend.moved")}, " +
+            "placeholder: ${text("legend.placeholder")}, hints: ${jsString(hints)}, dismiss: ${text("legend.dismiss")}});"
+    }
 
     /** The calls that add the block buttons and turn on source editing, or nothing when the page has neither. */
     fun actionsJs(diff: RenderedDiff, actions: BlockActions): String = buttonsJs(diff, actions) + editingJs(diff, actions)
@@ -332,9 +353,45 @@ object HtmlPage {
         }
         .mdr-editor-hint { margin-top: 2px; font-size: 0.8em; color: var(--md-muted); }
         .mdr-editor-refused { color: var(--md-alert-caution); }
+        /* The block toolbar that hover shows: edit source, go to source, more actions. */
+        .mdr-hover {
+          position: absolute; top: 2px; right: 4px; z-index: 3; display: flex; gap: 2px; padding: 2px;
+          background: var(--mdr-button-bg); border: 1px solid var(--mdr-button-border); border-radius: 6px;
+          box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+        }
+        [data-side]:not(:hover) > .mdr-hover { display: none; }
+        .mdr-hover button {
+          min-width: 22px; height: 20px; padding: 0 4px; border: 0; border-radius: 4px; background: transparent;
+          color: var(--mdr-button-fg); font: 12px/1 var(--md-mono-font, monospace); cursor: pointer;
+        }
+        .mdr-hover button:hover { background: var(--mdr-button-hover); }
+        .mdr-hover button:focus-visible { outline: 2px solid var(--md-link); outline-offset: -2px; }
+        .mdr-hover button[hidden] { display: none; }
+        /* The legend above the diff: what the markers mean and which gestures a block takes. */
+        .mdr-legend {
+          display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0 var(--mdr-gap, 16px);
+          padding: 6px 2px; border-bottom: 1px solid var(--md-border); color: var(--md-muted);
+          font-family: var(--md-font); font-size: 0.85em; line-height: 1.4;
+        }
+        .mdr-legend-item { display: inline-flex; align-items: center; gap: 5px; color: var(--md-fg); }
+        .mdr-legend-swatch {
+          display: inline-grid; place-items: center; width: 16px; height: 16px; box-sizing: border-box;
+          border-left: 3px solid transparent; border-radius: 3px; font-size: 11px; font-weight: 700;
+        }
+        .mdr-legend-added .mdr-legend-swatch { background: var(--md-added-bg); border-left-color: var(--mdr-added-marker); color: var(--mdr-added-marker); }
+        .mdr-legend-removed .mdr-legend-swatch { background: var(--md-removed-bg); border-left-color: var(--mdr-removed-marker); color: var(--mdr-removed-marker); }
+        .mdr-legend-modified .mdr-legend-swatch { background: var(--md-modified-bg); border-left-color: var(--mdr-modified-marker); color: var(--mdr-modified-marker); }
+        .mdr-legend-moved .mdr-legend-swatch { border-left-color: var(--mdr-moved-marker); color: var(--mdr-moved-marker); }
+        .mdr-legend-placeholder .mdr-legend-swatch { background: repeating-linear-gradient(-45deg, transparent 0 3px, var(--md-muted) 3px 4px); opacity: 0.6; }
+        .mdr-legend-hints { flex: 1 1 auto; }
+        .mdr-legend-dismiss {
+          padding: 2px 10px; font: inherit; color: var(--mdr-button-fg); background: var(--mdr-button-bg);
+          border: 1px solid var(--mdr-button-border); border-radius: 4px; cursor: pointer;
+        }
+        .mdr-legend-dismiss:hover { background: var(--mdr-button-hover); }
         /* Printing (PDF export) keeps the diff colors and leaves out what only works in the IDE. */
         * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        @media print { .mdr-actions, .mdr-editor { display: none !important; } .mdr-current, .mdr-current > [data-side] { outline: none; } }
+        @media print { .mdr-actions, .mdr-editor, .mdr-hover, .mdr-legend { display: none !important; } .mdr-current, .mdr-current > [data-side] { outline: none; } }
     """
 
     /**
@@ -344,7 +401,8 @@ object HtmlPage {
      * `open|<side>|<idx>|<stamp>` a double-click that asks for a block's source (answered with `mdr.openEditor`),
      * `edit|edit-<side>|<idx>|<stamp>|<markdown>` saving the editor, `closed` the editor closed without saving,
      * `menu|<side>|<idx>|<stamp>|<x>|<y>` a right-click on a block, at the given point of the page,
-     * `export|<html>` the page as drawn, without scripts and block controls, for [HtmlExport] (P3.6).
+     * `export|<html>` the page as drawn, without scripts and block controls, for [HtmlExport] (P3.6),
+     * `legend|hide` the legend's dismiss button was clicked.
      */
     private const val BRIDGE_JS = """
         var mdr = (function() {
@@ -366,6 +424,50 @@ object HtmlPage {
           });
           var stamp = '';
           var editSides = {}, editHint = '', editRefused = '', editLabel = '', asked = null, editor = null;
+          var hintText = null, hover = null;
+          function editable(cell) {
+            return !!(cell && cell.closest('[data-idx]') && editSides[cell.getAttribute('data-side')]);
+          }
+          function askEdit(cell) {
+            if (editor || !editable(cell)) return;
+            asked = {cell: cell, side: cell.getAttribute('data-side'), idx: cell.closest('[data-idx]').getAttribute('data-idx')};
+            mdrSend('open|' + asked.side + '|' + asked.idx + '|' + stamp);
+          }
+          function sendSource(cell) {
+            mdrSend('source|' + cell.getAttribute('data-side') + '|' + cell.getAttribute('data-line'));
+          }
+          function sendMenu(cell, x, y) {
+            mdrSend('menu|' + cell.getAttribute('data-side') + '|' + cell.closest('[data-idx]').getAttribute('data-idx') + '|' +
+              stamp + '|' + Math.round(x) + '|' + Math.round(y));
+          }
+          function hoverBar() {
+            if (hover) return hover;
+            hover = document.createElement('div');
+            hover.className = 'mdr-hover';
+            [['edit', '\u270E'], ['source', '</>'], ['more', '\u22EF']].forEach(function(spec) {
+              var b = document.createElement('button');
+              b.type = 'button';
+              b.setAttribute('data-hover', spec[0]);
+              b.textContent = spec[1];
+              b.title = hintText[spec[0]];
+              b.setAttribute('aria-label', b.title);
+              hover.appendChild(b);
+            });
+            return hover;
+          }
+          // One toolbar, moved into the block cell under the pointer; CSS hides it once the pointer leaves.
+          document.addEventListener('mouseover', function(e) {
+            if (!hintText || editor || e.target.closest('.mdr-hover')) return;
+            var cell = e.target.closest('[data-side][data-line]');
+            if (!cell || !cell.closest('[data-idx]') || cell.querySelector(':scope > .mdr-placeholder')) return;
+            var bar = hoverBar();
+            if (bar.parentElement === cell) return;
+            bar.querySelector('[data-hover="edit"]').hidden = !editable(cell);
+            // In the merged view the revert and apply buttons sit in the same corner: keep left of them.
+            var buttons = document.querySelector('.mdr-sbs') ? null : cell.querySelector('.mdr-actions');
+            bar.style.right = buttons ? (buttons.offsetWidth + 8) + 'px' : '';
+            cell.appendChild(bar);
+          });
           function closeEditor() {
             if (!editor) return;
             editor.cell.classList.remove('mdr-editing');
@@ -376,15 +478,24 @@ object HtmlPage {
           document.addEventListener('dblclick', function(e) {
             if (editor || e.ctrlKey || e.metaKey || e.target.closest('a, button, summary, .mdr-editor')) return;
             var cell = e.target.closest('[data-side][data-line]');
-            var row = cell && cell.closest('[data-idx]');
-            if (!row || !editSides[cell.getAttribute('data-side')]) return;
+            if (!editable(cell)) return;
             e.preventDefault();
             var sel = window.getSelection();
             if (sel) sel.removeAllRanges();
-            asked = {cell: cell, side: cell.getAttribute('data-side'), idx: row.getAttribute('data-idx')};
-            mdrSend('open|' + asked.side + '|' + asked.idx + '|' + stamp);
+            askEdit(cell);
           });
           document.addEventListener('click', function(e) {
+            var tool = e.target.closest('.mdr-hover button[data-hover]');
+            if (tool) {
+              e.preventDefault();
+              var at = tool.closest('[data-side][data-line]');
+              var kind = tool.getAttribute('data-hover');
+              if (kind === 'edit') { hover.remove(); askEdit(at); return; }
+              if (kind === 'source') { sendSource(at); return; }
+              var r = tool.getBoundingClientRect();
+              sendMenu(at, r.left, r.bottom);
+              return;
+            }
             var button = e.target.closest('.mdr-actions button[data-action]');
             if (button) {
               e.preventDefault();
@@ -411,20 +522,47 @@ object HtmlPage {
             }
             if (e.ctrlKey || e.metaKey) {
               var cell = e.target.closest('[data-side][data-line]');
-              if (cell) { e.preventDefault(); mdrSend('source|' + cell.getAttribute('data-side') + '|' + cell.getAttribute('data-line')); }
+              if (cell) { e.preventDefault(); sendSource(cell); }
             }
           });
           document.addEventListener('contextmenu', function(e) {
             if (e.target.closest('textarea, a[href]')) return;
             var cell = e.target.closest('[data-side][data-line]');
-            var row = cell && cell.closest('[data-idx]');
-            if (!row) return;
+            if (!cell || !cell.closest('[data-idx]')) return;
             e.preventDefault();
-            mdrSend('menu|' + cell.getAttribute('data-side') + '|' + row.getAttribute('data-idx') + '|' + stamp + '|' +
-              Math.round(e.clientX) + '|' + Math.round(e.clientY));
+            sendMenu(cell, e.clientX, e.clientY);
           });
           return {
             setStamp: function(pageStamp) { stamp = pageStamp; },
+            hints: function(spec) {
+              hintText = spec;
+              if (!spec.legend || document.querySelector('.mdr-legend')) return;
+              var bar = document.createElement('div');
+              bar.className = 'mdr-legend';
+              bar.setAttribute('role', 'note');
+              [['added', '+'], ['removed', '\u2212'], ['modified', '~'], ['moved', '\u21C5'], ['placeholder', '']].forEach(function(k) {
+                var item = document.createElement('span');
+                item.className = 'mdr-legend-item mdr-legend-' + k[0];
+                var swatch = document.createElement('span');
+                swatch.className = 'mdr-legend-swatch';
+                swatch.textContent = k[1];
+                item.appendChild(swatch);
+                item.appendChild(document.createTextNode(spec[k[0]]));
+                bar.appendChild(item);
+              });
+              var tips = document.createElement('span');
+              tips.className = 'mdr-legend-hints';
+              tips.textContent = spec.hints;
+              bar.appendChild(tips);
+              var ok = document.createElement('button');
+              ok.type = 'button';
+              ok.className = 'mdr-legend-dismiss';
+              ok.textContent = spec.dismiss;
+              ok.addEventListener('click', function() { bar.remove(); mdrSend('legend|hide'); });
+              bar.appendChild(ok);
+              var root = document.querySelector('.mdr-root');
+              if (root) root.parentNode.insertBefore(bar, root); else document.body.insertBefore(bar, document.body.firstChild);
+            },
             editing: function(sides, pageStamp, hint, refused, label) {
               editSides = sides; stamp = pageStamp; editHint = hint; editRefused = refused; editLabel = label;
             },
@@ -508,7 +646,7 @@ object HtmlPage {
             },
             snapshot: function() {
               var doc = document.documentElement.cloneNode(true);
-              var drop = doc.querySelectorAll('script, .mdr-actions, .mdr-editor');
+              var drop = doc.querySelectorAll('script, .mdr-actions, .mdr-editor, .mdr-hover, .mdr-legend');
               for (var i = 0; i < drop.length; i++) drop[i].remove();
               ['mdr-current', 'mdr-editing', 'mdr-gutter', 'mdr-gutter-wide'].forEach(function(cls) {
                 var marked = doc.querySelectorAll('.' + cls);

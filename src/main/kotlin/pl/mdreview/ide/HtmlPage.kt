@@ -344,8 +344,8 @@ object HtmlPage {
 
     /**
      * Messages to Kotlin are `action|arg|arg` strings:
-     * `scroll|<idx>|<offset>` topmost visible block and how many CSS pixels of it are scrolled past the top, `source|<side>|<line>` Ctrl/Cmd+click on a block,
-     * `link|<href>` external link click, `edit|<revert|apply>|<idx>|<stamp>` a block button click,
+     * `scroll|<idx>|<offset>` topmost visible block and how many CSS pixels of it are scrolled past the top,
+     * `source|<side>|<line>` Ctrl/Cmd+click on a block, `link|<href>` external link click, `edit|<revert|apply>|<idx>|<stamp>` a block button click,
      * `open|<side>|<idx>|<stamp>` a double-click that asks for a block's source (answered with `mdr.openEditor`),
      * `edit|edit-<side>|<idx>|<stamp>|<markdown>` saving the editor, `closed` the editor closed without saving,
      * `menu|<side>|<idx>|<stamp>|<x>|<y>` a right-click on a block, at the given point of the page,

@@ -23,6 +23,12 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
   and outlined in that change's colour, and the first gap of a run says where the block went ("Added on the right →",
   "← Removed on the left"), so a gap no longer looks like a rendering glitch.
 
+### Fixed
+
+- **Changes at the end of long code lines are visible:** each code line used to scroll on its own, so a change past
+  the edge of the column did not show, and the two sides scrolled separately. Long code lines now wrap, with the
+  continuation indented.
+
 ## [1.5.0] - 2026-12-11
 
 ### Added

@@ -9,6 +9,12 @@
         A text diff of Markdown shows syntax, not content: a rewritten paragraph turns into scattered red and green
         lines, a table edit becomes shifted <code>|</code> characters, and re-indenting a list looks like everything
         changed. Markdown Review shows the comparison the way the document looks once rendered.
+        <br/><br/>
+        <img src="https://raw.githubusercontent.com/agadek/markdown-review/main/docs/screenshots/side-by-side-light.png"
+             width="640" alt="Rendered side-by-side diff with the change summary bar, labelled gaps, revert arrows and a changed Mermaid diagram"/>
+        <br/><br/>
+        <img src="https://raw.githubusercontent.com/agadek/markdown-review/main/docs/screenshots/merged-dark.png"
+             width="440" alt="Rendered merged diff in a dark theme, with the overview strip on the right edge"/>
         <ul>
           <li><b>Rendered side-by-side diff:</b> headings, paragraphs, list items, table rows and code blocks aligned
               in rows; removed blocks on red, added on green, changed words highlighted.</li>

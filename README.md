@@ -19,7 +19,7 @@ changed. Markdown Review shows the same comparison the way the document looks on
 the content, not the markup. The plugin does not open a window of its own: it adds new viewers to IntelliJ's regular
 diff window, so it works wherever the IDE shows a diff of an `.md` or `.adoc` file.
 
-![Rendered side-by-side diff](docs/screenshots/side-by-side-light.png)
+![Rendered side-by-side diff with the change summary bar, labelled gaps, revert arrows and a changed Mermaid diagram](docs/screenshots/side-by-side-light.png)
 
 ## What the plugin does
 
@@ -67,7 +67,7 @@ last line and points to the gutter's + button there, so a review comment on the 
 for This Block lists only the commits that changed
 the block's lines, for a file under version control.
 
-![Rendered merged diff in a dark theme](docs/screenshots/merged-dark.png)
+![Rendered merged diff in a dark theme, with the overview strip on the right edge](docs/screenshots/merged-dark.png)
 
 Settings | Tools | Markdown Review picks the viewer a Markdown or AsciiDoc diff opens with (**Rendered (side by
 side)**, **Rendered (merged)**, or text), can turn the rendered diff off for Markdown or for AsciiDoc so that format
@@ -109,6 +109,7 @@ diff engine and the IDE layer is described in [docs/ENGINE_CONTRACT.md](docs/ENG
 rendered from [docs/screenshots/sample-old.md](docs/screenshots/sample-old.md) and
 [sample-new.md](docs/screenshots/sample-new.md); the AsciiDoc sample is
 [sample-old.adoc](docs/screenshots/sample-old.adoc) / [sample-new.adoc](docs/screenshots/sample-new.adoc).
+They show the viewer page of 1.6.0 in headless Chrome, with the right side editable as in the Commit window.
 
 ## Requirements
 

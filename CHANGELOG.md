@@ -6,6 +6,12 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 
 ## [Unreleased]
 
+### Added
+
+- **Rate the plugin:** after 15 rendered diffs, spread over at least a week, a balloon asks whether you would rate
+  Markdown Review on JetBrains Marketplace. **Rate on Marketplace** opens the reviews page, **Remind Me Later** (or
+  closing the balloon) asks again in 30 days, and **Don't Ask Again** turns it off. It asks at most three times.
+
 ## [1.6.0] - 2026-12-26
 
 ### Added

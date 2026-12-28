@@ -44,6 +44,15 @@ class MarkdownReviewSettings : PersistentStateComponent<MarkdownReviewSettings.S
         /** The first-run balloon ([FirstRunNotice]) was shown. */
         var firstRunNoticeShown: Boolean = false
 
+        /** Rendered diffs opened so far, and when the first one was (epoch ms, 0 before it), for [RatePluginPrompt]. */
+        var renderedDiffCount: Int = 0
+        var firstRenderedDiffAt: Long = 0
+
+        /** The rate-the-plugin balloon ([RatePluginPrompt]): times shown, earliest next time (epoch ms), and done for good. */
+        var ratePromptShownCount: Int = 0
+        var ratePromptNextAt: Long = 0
+        var ratePromptDone: Boolean = false
+
         /** The [defaultViewer] last written into IntelliJ's diff tool order, see [DefaultViewerOrder]. */
         var appliedDefaultViewer: DefaultViewer? = null
     }
@@ -136,6 +145,26 @@ class MarkdownReviewSettings : PersistentStateComponent<MarkdownReviewSettings.S
     var firstRunNoticeShown: Boolean
         get() = state.firstRunNoticeShown
         set(value) { state.firstRunNoticeShown = value }
+
+    var renderedDiffCount: Int
+        get() = state.renderedDiffCount
+        set(value) { state.renderedDiffCount = value }
+
+    var firstRenderedDiffAt: Long
+        get() = state.firstRenderedDiffAt
+        set(value) { state.firstRenderedDiffAt = value }
+
+    var ratePromptShownCount: Int
+        get() = state.ratePromptShownCount
+        set(value) { state.ratePromptShownCount = value }
+
+    var ratePromptNextAt: Long
+        get() = state.ratePromptNextAt
+        set(value) { state.ratePromptNextAt = value }
+
+    var ratePromptDone: Boolean
+        get() = state.ratePromptDone
+        set(value) { state.ratePromptDone = value }
 
     var appliedDefaultViewer: DefaultViewer?
         get() = state.appliedDefaultViewer

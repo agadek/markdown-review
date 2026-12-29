@@ -1,0 +1,2 @@
+<!-- Empty on purpose: see the com.intellij.platform.vcs dependency in plugin.xml. -->
+<idea-plugin/>

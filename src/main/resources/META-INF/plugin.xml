@@ -78,6 +78,10 @@
     <!-- AsciiDoc support and AsciidoctorJ exist only while the AsciiDoc plugin is enabled (NFR-11, ADR 0003). -->
 
     <depends optional="true" config-file="markdown-review-withAsciiDoc.xml">org.asciidoctor.intellij.asciidoc</depends>
+    <!-- In some 2026.3 distributions the VCS classes (ChangesUtil, VcsDataKeys, CurrentContentRevision) are in the bundled
+         plugin com.intellij.platform.vcs; this puts them on the plugin's class loader. Earlier versions have no such plugin
+         and skip it, as the core has the classes. -->
+    <depends optional="true" config-file="markdown-review-withVcs.xml">com.intellij.platform.vcs</depends>
 
     <resource-bundle>messages.MarkdownReviewBundle</resource-bundle>
 

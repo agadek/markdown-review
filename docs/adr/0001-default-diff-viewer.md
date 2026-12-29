@@ -16,8 +16,9 @@ How `DiffRequestProcessor` (the diff window's controller) picks a viewer in 2025
    `DiffManagerEx.getDiffTools()`, which lists `diff.DiffTool` extensions **before** the built-in `SimpleDiffTool`,
    `UnifiedDiffTool`, `BinaryDiffTool` and `DirDiffTool`.
 2. For each request it shows the first tool in that order whose `canShow()` is true.
-3. When the user picks a viewer in the switcher, the window moves it to the top of the order and saves the order for
-   its place, so the choice is remembered per kind of diff window.
+3. When the user picks a viewer in the switcher, the window puts it in the place of the viewer it replaces (the first
+   one that could show the request) and saves the order for its place, so the choice is remembered per kind of diff
+   window.
 4. `DiffUserDataKeysEx.FORCE_DIFF_TOOL` is read from the window's context, not from the request, and disables the
    switcher entirely.
 
@@ -39,10 +40,13 @@ Defaults: most places start with an empty order, so a plugin viewer already wins
 every place already stored in `DiffSettingsHolder`'s state:
 
 - rendered side by side or merged: that tool's class name moves to the front, the rest keeps its order;
-- text: our tools move to the end, and `SimpleDiffTool` is listed first when no text tool is listed yet (otherwise the
-  unlisted plugin tools would still come first).
+- text: every tool is listed in the order the place tries it now (the listed ones, then the unlisted ones in
+  registration order), with our tools moved to the end. Listing only `SimpleDiffTool` before ours, as 1.6.0 did,
+  pushed another plugin's unlisted viewer (such as SMART Diff's side-by-side viewer) behind the built-in one for every
+  file, and switching back to rendered did not bring it back.
 
-Our tools accept only Markdown requests, so the order changes nothing for other files.
+Our tools accept only Markdown requests, so the order changes nothing for other files: the tools that are not ours
+keep their relative order in every case.
 
 The order is written when the setting changes (Settings | Tools | Markdown Review, Apply) and once after the plugin
 is installed or updated (a startup activity compares the setting with `appliedDefaultViewer` in the plugin's state).

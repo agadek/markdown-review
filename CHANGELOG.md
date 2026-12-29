@@ -30,6 +30,14 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
   already opens Markdown rendered in all three, with the file list. It is back with the Text default viewer, or after
   you switch one of those windows to another viewer.
 
+### Fixed
+
+- **Default viewer = Text no longer changes how other files open:** choosing Text in Settings | Tools | Markdown
+  Review made IntelliJ's own text viewer the default for every file, so another plugin's viewer (such as SMART Diff's
+  side-by-side viewer) stopped opening for code diffs, even after switching back to a rendered viewer. Now only
+  Markdown and AsciiDoc diffs change. If it already happened to you, pick the other plugin's viewer once in a code
+  diff.
+
 ## [1.6.0] - 2026-12-26
 
 ### Added

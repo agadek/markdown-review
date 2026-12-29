@@ -44,18 +44,33 @@ class DefaultViewerOrderTest : BasePlatformTestCase() {
     private fun firstOf(place: String, vararg candidates: Class<*>): DiffTool =
         effectiveOrder(place).first { tool -> candidates.any { it.isInstance(tool) } }
 
+    /** Another plugin's text viewer, registered before the built-in ones as plugin tools are. */
+    private val otherPlugin = "com.example.OtherPluginDiffTool"
+    private val registered = listOf(sideBySide, merged, otherPlugin, simple, unified)
+
     fun `test rendered side by side moves to the front`() {
-        assertEquals(listOf(sideBySide, simple, unified), DefaultViewerOrder.reorder(listOf(simple, unified), DefaultViewer.RENDERED_SIDE_BY_SIDE))
-        assertEquals(listOf(sideBySide, merged, simple), DefaultViewerOrder.reorder(listOf(merged, sideBySide, simple), DefaultViewer.RENDERED_SIDE_BY_SIDE))
+        assertEquals(listOf(sideBySide, simple, unified), DefaultViewerOrder.reorder(listOf(simple, unified), DefaultViewer.RENDERED_SIDE_BY_SIDE, registered))
+        assertEquals(listOf(sideBySide, merged, simple), DefaultViewerOrder.reorder(listOf(merged, sideBySide, simple), DefaultViewer.RENDERED_SIDE_BY_SIDE, registered))
     }
 
     fun `test rendered merged moves to the front`() {
-        assertEquals(listOf(merged, sideBySide, simple), DefaultViewerOrder.reorder(listOf(sideBySide, simple), DefaultViewer.RENDERED_MERGED))
+        assertEquals(listOf(merged, sideBySide, simple), DefaultViewerOrder.reorder(listOf(sideBySide, simple), DefaultViewer.RENDERED_MERGED, registered))
     }
 
     fun `test text puts a text viewer before the rendered ones`() {
-        assertEquals(listOf(simple, sideBySide, merged), DefaultViewerOrder.reorder(emptyList(), DefaultViewer.TEXT))
-        assertEquals(listOf(unified, sideBySide, merged), DefaultViewerOrder.reorder(listOf(sideBySide, unified), DefaultViewer.TEXT))
+        assertEquals(listOf(simple, unified, sideBySide, merged), DefaultViewerOrder.reorder(emptyList(), DefaultViewer.TEXT, listOf(sideBySide, merged, simple, unified)))
+        assertEquals(listOf(unified, simple, sideBySide, merged), DefaultViewerOrder.reorder(listOf(sideBySide, unified), DefaultViewer.TEXT, listOf(sideBySide, merged, simple, unified)))
+        assertEquals(listOf(simple, sideBySide, merged), DefaultViewerOrder.reorder(emptyList(), DefaultViewer.TEXT, emptyList()))
+    }
+
+    fun `test text keeps another plugin's viewer ahead of the built-in text viewer`() {
+        // Another plugin's viewer that the place leaves unlisted wins over the built-in one; text must not change that.
+        val text = DefaultViewerOrder.reorder(listOf(sideBySide), DefaultViewer.TEXT, registered)
+        assertEquals(listOf(otherPlugin, simple, unified, sideBySide, merged), text)
+        // Switching back to rendered keeps it ahead of the built-in viewer for other files.
+        assertEquals(listOf(sideBySide, otherPlugin, simple, unified, merged), DefaultViewerOrder.reorder(text, DefaultViewer.RENDERED_SIDE_BY_SIDE, registered))
+        // A built-in viewer the user picked before stays ahead of it.
+        assertEquals(listOf(simple, otherPlugin, unified, sideBySide, merged), DefaultViewerOrder.reorder(listOf(sideBySide, simple), DefaultViewer.TEXT, registered))
     }
 
     fun `test Show Rendered Diff keeps the rendered viewer last chosen in its window`() {
@@ -100,6 +115,20 @@ class DefaultViewerOrderTest : BasePlatformTestCase() {
 
             DefaultViewerOrder.apply(DefaultViewer.RENDERED_MERGED)
             assertInstanceOf(firstOf(place, *viewers), RenderedMergedTool::class.java)
+        }
+    }
+
+    fun `test text and back to rendered keep the viewer every other file opens with`() {
+        val isRendered = { tool: DiffTool -> tool is RenderedSideBySideTool || tool is RenderedMergedTool }
+        for (place in DefaultViewerOrder.KNOWN_PLACES) {
+            DefaultViewerOrder.apply(DefaultViewer.RENDERED_SIDE_BY_SIDE)
+            val others = effectiveOrder(place).filterNot(isRendered)
+
+            DefaultViewerOrder.apply(DefaultViewer.TEXT)
+            assertEquals(place, others, effectiveOrder(place).filterNot(isRendered))
+
+            DefaultViewerOrder.apply(DefaultViewer.RENDERED_SIDE_BY_SIDE)
+            assertEquals(place, others, effectiveOrder(place).filterNot(isRendered))
         }
     }
 

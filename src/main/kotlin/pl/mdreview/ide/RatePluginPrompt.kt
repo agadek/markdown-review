@@ -60,10 +60,14 @@ object RatePluginPrompt {
             now >= settings.ratePromptNextAt &&
             sharedGapPassed(now)
 
-    /** Whether [SHARED_GAP_DAYS] have passed since the last rating request from either plugin, or there was none. */
+    /**
+     * Whether [SHARED_GAP_DAYS] have passed since the last rating request from either plugin, or there was none. A day after
+     * today, left by a clock that was set back, counts as none.
+     */
     private fun sharedGapPassed(now: Long): Boolean {
         val last = PropertiesComponent.getInstance().getValue(SHARED_LAST_ASKED_KEY)?.toLongOrNull() ?: return true
-        return epochDay(now) - last >= SHARED_GAP_DAYS
+        val today = epochDay(now)
+        return last > today || today - last >= SHARED_GAP_DAYS
     }
 
     /** The local calendar day of [millis], as SMART Diff stores it. */

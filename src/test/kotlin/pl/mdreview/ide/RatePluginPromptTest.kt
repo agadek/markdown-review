@@ -64,8 +64,20 @@ class RatePluginPromptTest : BasePlatformTestCase() {
         properties.setValue(RatePluginPrompt.SHARED_LAST_ASKED_KEY, (today - 30).toString())
         assertTrue("30 days after SMART Diff's request", RatePluginPrompt.isDue(settings, now))
 
+        properties.setValue(RatePluginPrompt.SHARED_LAST_ASKED_KEY, (today + 100).toString())
+        assertTrue("a day after today, left by a clock set back, counts as none", RatePluginPrompt.isDue(settings, now))
+
         RatePluginPrompt.markShown(settings, now)
         assertEquals("records the request for SMART Diff", today.toString(), properties.getValue(RatePluginPrompt.SHARED_LAST_ASKED_KEY))
+    }
+
+    fun `test FR-29 a request that waits for SMART Diff's uses up no ask`() {
+        val settings = settingsWith(RatePluginPrompt.MIN_DIFFS)
+        val now = start + 10 * day
+        properties.setValue(RatePluginPrompt.SHARED_LAST_ASKED_KEY, (RatePluginPrompt.epochDay(now) - 29).toString())
+        RatePluginPrompt.onRenderedDiffOpened(project, settings, now)
+        assertEquals(0, settings.ratePromptShownCount)
+        assertEquals(0L, settings.ratePromptNextAt)
     }
 
     fun `test FR-29 the balloon reads like SMART Diff's`() {

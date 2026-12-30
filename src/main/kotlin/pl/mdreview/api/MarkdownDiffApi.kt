@@ -219,7 +219,8 @@ data class TextEdit(val start: Int, val end: Int, val replacement: String) {
  *   the IDE layer defines from the current editor color scheme (NFR-5):
  *   `--md-bg`, `--md-fg`, `--md-muted`, `--md-border`, `--md-link`, `--md-code-bg`,
  *   `--md-removed-bg`, `--md-added-bg`, `--md-modified-bg`, `--md-placeholder-bg`,
- *   `--md-removed-word-bg`, `--md-added-word-bg`, `--md-font`, `--md-font-size`, `--md-mono-font`.
+ *   `--md-removed-word-bg`, `--md-added-word-bg`, `--md-font`, `--md-font-size`, `--md-mono-font`, and
+ *   `--md-moved-bg` only when moved blocks have a color of their own (FR-28).
  *   Use `prefers-color-scheme` nowhere; the IDE decides light/dark through the variables.
  * @property blocks every block in display order; the IDE derives change navigation (FR-6) from the
  *   non-[BlockStatus.EQUAL] entries and source navigation (FR-14) from the line ranges.

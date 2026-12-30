@@ -12,13 +12,15 @@ import javax.swing.Icon
 
 /**
  * Colors of the rendered diff, set per color scheme under Settings | Editor | Color Scheme | Markdown Review.
- * The keys have no defaults: a color left unset is derived from the scheme's Diff colors (see [HtmlPage.themeCss]),
- * so the rendered diff follows the scheme until the user picks a color of their own.
+ * The keys have no defaults: a color left unset is SMART Diff's color for that kind when SMART Diff is installed, or else
+ * derived from the scheme's Diff colors (see [HtmlPage.themeCss]), so the rendered diff follows the scheme until the
+ * user picks a color of their own. An unset moved block keeps its added or removed color.
  */
 object MarkdownReviewColors {
     val ADDED_BLOCK = key("ADDED_BLOCK")
     val REMOVED_BLOCK = key("REMOVED_BLOCK")
     val MODIFIED_BLOCK = key("MODIFIED_BLOCK")
+    val MOVED_BLOCK = key("MOVED_BLOCK")
     val ADDED_WORDS = key("ADDED_WORDS")
     val REMOVED_WORDS = key("REMOVED_WORDS")
 
@@ -33,6 +35,7 @@ class MarkdownReviewColorSettingsPage : ColorSettingsPage {
         "added" to MarkdownReviewColors.ADDED_BLOCK,
         "removed" to MarkdownReviewColors.REMOVED_BLOCK,
         "modified" to MarkdownReviewColors.MODIFIED_BLOCK,
+        "moved" to MarkdownReviewColors.MOVED_BLOCK,
         "addedWords" to MarkdownReviewColors.ADDED_WORDS,
         "removedWords" to MarkdownReviewColors.REMOVED_WORDS,
     )
@@ -45,6 +48,7 @@ class MarkdownReviewColorSettingsPage : ColorSettingsPage {
         AttributesDescriptor(MarkdownReviewBundle.message("colors.added.block"), MarkdownReviewColors.ADDED_BLOCK),
         AttributesDescriptor(MarkdownReviewBundle.message("colors.removed.block"), MarkdownReviewColors.REMOVED_BLOCK),
         AttributesDescriptor(MarkdownReviewBundle.message("colors.modified.block"), MarkdownReviewColors.MODIFIED_BLOCK),
+        AttributesDescriptor(MarkdownReviewBundle.message("colors.moved.block"), MarkdownReviewColors.MOVED_BLOCK),
         AttributesDescriptor(MarkdownReviewBundle.message("colors.added.words"), MarkdownReviewColors.ADDED_WORDS),
         AttributesDescriptor(MarkdownReviewBundle.message("colors.removed.words"), MarkdownReviewColors.REMOVED_WORDS),
     )

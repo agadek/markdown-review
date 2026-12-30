@@ -104,7 +104,7 @@ A `<details>` element spanning several Markdown blocks is rendered as `<details 
 
 | Class | Where | Meaning |
 |---|---|---|
-| `mdr-moved` | `.mdr-row` / `.mdr-item` of either end of a move, next to `blk-removed` or `blk-added` | The block moved without changes (FR-15). The element also has `data-moved-to` (old place) or `data-moved-from` (new place) with the other end's `data-idx`. In the merged view the old place is dimmed, not struck through. |
+| `mdr-moved` | `.mdr-row` / `.mdr-item` of either end of a move, next to `blk-removed` or `blk-added` | The block moved without changes (FR-15). The element also has `data-moved-to` (old place) or `data-moved-from` (new place) with the other end's `data-idx`. In the merged view the old place is dimmed, not struck through. In the plugin, when the IDE sets `--md-moved-bg` (FR-28), the element sets `--mdr-added-bg` and `--mdr-removed-bg` to it, so both ends are filled with the moved color. |
 | `mdr-moved-note` | `div` at the end of the side (side by side) or item (merged) | Holds `a.mdr-moved-link` with `data-goto="<idx>"` and a label such as "Moved down"; the page script scrolls to that block on click. |
 
 ## Math

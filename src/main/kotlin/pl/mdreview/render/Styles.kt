@@ -50,6 +50,8 @@ html, body { background: var(--md-bg, var(--mdr-bg)); color: var(--md-fg, var(--
 .mdr-block > :first-child { margin-top: 0.3em; }
 .mdr-block > :last-child { margin-bottom: 0.3em; }
 .mdr-block.mdr-modified { background: var(--md-modified-bg, transparent); }
+/* Both ends of a move take the moved color when the IDE sets one (FR-28), and keep added or removed otherwise. */
+.mdr-moved { --mdr-added-bg: var(--md-moved-bg, var(--md-added-bg)); --mdr-removed-bg: var(--md-moved-bg, var(--md-removed-bg)); }
 .mdr-empty { padding: 0.6em 0; }
 
 ul.mdr-li, ol.mdr-li { margin: 0; padding-inline-start: calc(2.6em + var(--depth, 0) * 1.8em); }

@@ -1,8 +1,10 @@
 package pl.mdreview.ide
 
 import com.intellij.openapi.editor.colors.EditorColorsManager
+import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.ui.ColorUtil
 import org.asciidoctor.Asciidoctor
 import pl.mdreview.api.DocumentFormat
 import pl.mdreview.api.RenderRequest
@@ -225,6 +227,86 @@ class HtmlPageTest : BasePlatformTestCase() {
         }
         val css = HtmlPage.themeCss()
         for ((name, color) in custom.values) assertFalse(css, css.contains("$name: $color;"))
+    }
+
+    /** Sets [colors] on the global scheme, runs [block] with SMART Diff reported as [smartDiff], then restores both. */
+    private fun withColors(colors: Map<TextAttributesKey, String>, smartDiff: Boolean, block: (String) -> Unit) {
+        val scheme = EditorColorsManager.getInstance().globalScheme
+        val enabled = SmartDiffColors.enabled
+        try {
+            SmartDiffColors.enabled = { smartDiff }
+            for ((key, value) in colors) scheme.setAttributes(key, TextAttributes(null, Color.decode(value), null, null, Font.PLAIN))
+            block(HtmlPage.themeCss())
+        } finally {
+            SmartDiffColors.enabled = enabled
+            for (key in colors.keys) scheme.setAttributes(key, TextAttributes())
+        }
+    }
+
+    private val smartDiffColors = mapOf(
+        SmartDiffColors.key(SmartDiffColors.Kind.ADDED) to "#11aa11",
+        SmartDiffColors.key(SmartDiffColors.Kind.REMOVED) to "#aa1111",
+        SmartDiffColors.key(SmartDiffColors.Kind.CHANGED) to "#1111aa",
+        SmartDiffColors.key(SmartDiffColors.Kind.MOVED) to "#aa11aa",
+    )
+
+    fun `test FR-28 with SMART Diff the blocks and word marks take its colors`() {
+        withColors(smartDiffColors, smartDiff = true) { css ->
+            for (expected in listOf("--md-added-bg: #11aa11;", "--md-removed-bg: #aa1111;", "--md-modified-bg: #1111aa;", "--md-moved-bg: #aa11aa;")) {
+                assertTrue(css, css.contains(expected))
+            }
+            val dark = ColorUtil.isDark(EditorColorsManager.getInstance().globalScheme.defaultBackground)
+            fun word(c: String): String {
+                val color = Color.decode(c)
+                val fg = EditorColorsManager.getInstance().globalScheme.defaultForeground
+                return "#" + ColorUtil.toHex(if (dark) HtmlPage.vivid(color) else ColorUtil.mix(color, fg, 0.15))
+            }
+            assertTrue(css, css.contains("--md-added-word-bg: ${word("#11aa11")};"))
+            assertTrue(css, css.contains("--md-removed-word-bg: ${word("#aa1111")};"))
+        }
+    }
+
+    fun `test FR-28 a color set for Markdown Review wins over SMART Diff's`() {
+        val own = mapOf(
+            MarkdownReviewColors.ADDED_BLOCK to "#123456",
+            MarkdownReviewColors.REMOVED_BLOCK to "#234567",
+            MarkdownReviewColors.MODIFIED_BLOCK to "#345678",
+            MarkdownReviewColors.MOVED_BLOCK to "#456789",
+            MarkdownReviewColors.ADDED_WORDS to "#56789a",
+            MarkdownReviewColors.REMOVED_WORDS to "#6789ab",
+        )
+        withColors(smartDiffColors + own, smartDiff = true) { css ->
+            for (expected in listOf(
+                "--md-added-bg: #123456;", "--md-removed-bg: #234567;", "--md-modified-bg: #345678;",
+                "--md-moved-bg: #456789;", "--md-added-word-bg: #56789a;", "--md-removed-word-bg: #6789ab;",
+            )) {
+                assertTrue(css, css.contains(expected))
+            }
+        }
+    }
+
+    fun `test FR-28 without SMART Diff its colors are not read and moved blocks get no color`() {
+        val before = HtmlPage.themeCss()
+        withColors(smartDiffColors, smartDiff = false) { css ->
+            assertEquals(before, css)
+            assertFalse(css, css.contains("--md-moved-bg"))
+        }
+    }
+
+    fun `test FR-28 the moved color comes from Markdown Review or SMART Diff and fills both ends of a move`() {
+        withColors(mapOf(MarkdownReviewColors.MOVED_BLOCK to "#456789"), smartDiff = false) { css ->
+            assertTrue(css, css.contains("--md-moved-bg: #456789;"))
+        }
+        withColors(mapOf(SmartDiffColors.key(SmartDiffColors.Kind.MOVED) to "#aa11aa"), smartDiff = true) { css ->
+            assertTrue(css, css.contains("--md-moved-bg: #aa11aa;"))
+        }
+        val diff = CoreMarkdownDiffRenderer().render(RenderRequest("A\n\nB\n\nC\n", "B\n\nC\n\nA\n", ViewMode.SIDE_BY_SIDE))
+        assertTrue(diff.bodyHtml.contains("mdr-moved"))
+        assertTrue(
+            diff.css.contains(
+                ".mdr-moved { --mdr-added-bg: var(--md-moved-bg, var(--md-added-bg)); --mdr-removed-bg: var(--md-moved-bg, var(--md-removed-bg)); }",
+            ),
+        )
     }
 
     fun `test color settings page demo uses every color`() {

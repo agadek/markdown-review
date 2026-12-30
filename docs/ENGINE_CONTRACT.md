@@ -46,7 +46,9 @@ with an **Open Text Viewer** button instead.
 - Links as plain `<a href>`; the IDE opens external ones in the browser, `#anchors` work within the page.
 - `css`: colors and fonts only from CSS variables that the IDE sets from the current editor color scheme:
   `--md-bg --md-fg --md-muted --md-border --md-link --md-code-bg --md-removed-bg --md-added-bg --md-modified-bg
-  --md-placeholder-bg --md-removed-word-bg --md-added-word-bg --md-font --md-font-size --md-mono-font`.
+  --md-placeholder-bg --md-removed-word-bg --md-added-word-bg --md-font --md-font-size --md-mono-font`, and
+  `--md-moved-bg` only when a moved block has a color of its own (FR-28); without it both ends of a move keep the
+  added and removed colors.
   No `prefers-color-scheme`.
 - Changes the word diff cannot show (P2.3):
   - a link or image whose text (alt text) is equal but whose target changed, including through a changed reference

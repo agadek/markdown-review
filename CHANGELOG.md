@@ -17,6 +17,9 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 - **Same words as SMART Diff:** a block whose words changed is now called *changed* instead of *modified*, in the
   change counts, the overview strip, the first-run balloon, the settings and Settings | Editor | Color Scheme |
   Markdown Review. An export calls a file that is gone *Removed* instead of *Deleted*.
+- **Same colors as SMART Diff:** with SMART Diff installed, added, removed, changed and moved blocks use SMART Diff's
+  colors from Settings | Editor | Color Scheme | SMART Diff, unless you set your own on the Markdown Review page, which
+  now also has a Moved block color.
 
 ## [1.6.0] - 2026-12-26
 

@@ -219,12 +219,19 @@ object HtmlPage {
         // already says "modified") and the word marks get a saturated color of their own.
         fun wordBg(c: Color) = if (dark) vivid(c) else ColorUtil.mix(c, fg, 0.15)
         // Colors the user set under Editor | Color Scheme | Markdown Review win over the derived ones.
+        // Next come SMART Diff's colors, when it is installed (FR-28); a SMART Diff color is used as it is.
         fun custom(key: TextAttributesKey) = MarkdownReviewColors.background(scheme, key)
-        val removedBg = custom(MarkdownReviewColors.REMOVED_BLOCK) ?: derivedRemovedBg
-        val addedBg = custom(MarkdownReviewColors.ADDED_BLOCK) ?: added
-        val modifiedBg = custom(MarkdownReviewColors.MODIFIED_BLOCK) ?: if (dark) ColorUtil.mix(bg, modified, 0.4) else modified
-        val removedWordBg = custom(MarkdownReviewColors.REMOVED_WORDS) ?: wordBg(derivedRemovedBg)
-        val addedWordBg = custom(MarkdownReviewColors.ADDED_WORDS) ?: wordBg(added)
+        val smartDiffEnabled = SmartDiffColors.enabled()
+        fun smartDiff(kind: SmartDiffColors.Kind) = if (smartDiffEnabled) SmartDiffColors.background(scheme, kind) else null
+        val removedBase = smartDiff(SmartDiffColors.Kind.REMOVED) ?: derivedRemovedBg
+        val addedBase = smartDiff(SmartDiffColors.Kind.ADDED) ?: added
+        val removedBg = custom(MarkdownReviewColors.REMOVED_BLOCK) ?: removedBase
+        val addedBg = custom(MarkdownReviewColors.ADDED_BLOCK) ?: addedBase
+        val modifiedBg = custom(MarkdownReviewColors.MODIFIED_BLOCK) ?: smartDiff(SmartDiffColors.Kind.CHANGED)
+            ?: if (dark) ColorUtil.mix(bg, modified, 0.4) else modified
+        val movedBg = custom(MarkdownReviewColors.MOVED_BLOCK) ?: smartDiff(SmartDiffColors.Kind.MOVED)
+        val removedWordBg = custom(MarkdownReviewColors.REMOVED_WORDS) ?: wordBg(removedBase)
+        val addedWordBg = custom(MarkdownReviewColors.ADDED_WORDS) ?: wordBg(addedBase)
         val vars = mapOf(
             "--md-bg" to css(bg),
             "--md-fg" to css(fg),
@@ -241,7 +248,7 @@ object HtmlPage {
             "--md-font" to "'${UIUtil.getLabelFont().family}', system-ui, sans-serif",
             "--md-font-size" to "${UIUtil.getLabelFont().size}px",
             "--md-mono-font" to "'${scheme.editorFontName}', monospace",
-        ) + Theme.alertVariables(dark)
+        ) + movedBg?.let { mapOf("--md-moved-bg" to css(it)) }.orEmpty() + Theme.alertVariables(dark)
         return ":root { color-scheme: ${if (dark) "dark" else "light"}; " +
             vars.entries.joinToString(" ") { "${it.key}: ${it.value};" } + " }"
     }

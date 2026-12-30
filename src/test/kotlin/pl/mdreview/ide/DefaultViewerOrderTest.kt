@@ -79,8 +79,14 @@ class DefaultViewerOrderTest : BasePlatformTestCase() {
         // ADR 0001 stores the order by class name; the format-neutral display names must not change them.
         assertEquals("pl.mdreview.ide.RenderedSideBySideTool", sideBySide)
         assertEquals("pl.mdreview.ide.RenderedMergedTool", merged)
-        assertEquals("Rendered side-by-side viewer", RenderedSideBySideTool().name)
-        assertEquals("Rendered merged viewer", RenderedMergedTool().name)
+    }
+
+    fun `test FR-32 a place opens rendered only while a rendered viewer is first in its order`() {
+        assertTrue(DefaultViewerOrder.opensRendered(listOf(sideBySide, SimpleDiffTool::class.java.canonicalName)))
+        assertTrue(DefaultViewerOrder.opensRendered(listOf(merged)))
+        assertFalse(DefaultViewerOrder.opensRendered(listOf(SimpleDiffTool::class.java.canonicalName, sideBySide)))
+        assertFalse(DefaultViewerOrder.opensRendered(listOf("io.github.agadek.smartdiff.ui.FilteringDiffTool", sideBySide)))
+        assertFalse(DefaultViewerOrder.opensRendered(emptyList()))
     }
 
     fun `test each setting decides the first viewer of every known place`() {

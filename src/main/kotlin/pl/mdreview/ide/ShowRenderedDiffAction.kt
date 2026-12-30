@@ -28,8 +28,8 @@ import pl.mdreview.api.DocumentFormat
 
 /**
  * "Show Rendered Diff" (P3.4) in the Git log's changed files, in file history and in the Commit window: opens the
- * selected Markdown or AsciiDoc changes in a rendered viewer. It shows only while the default viewer is Text (FR-32):
- * otherwise Show Diff already opens those files rendered.
+ * selected Markdown or AsciiDoc changes in a rendered viewer. It hides while Show Diff already opens those files
+ * rendered in every window it is offered in (FR-32).
  * The window is IntelliJ's own diff window at [DefaultViewerOrder.RENDERED_DIFF_PLACE], so the viewer switcher, the
  * text viewer and the block menu work as in any other diff window.
  *
@@ -43,7 +43,7 @@ open class ShowRenderedDiffAction : DumbAwareAction() {
     override fun update(e: AnActionEvent) {
         // FR-32: while diffs open rendered anyway, Show Diff is the better way in, with the file list and review marks.
         e.presentation.isEnabledAndVisible = e.project != null && jcefSupported() &&
-            MarkdownReviewSettings.getInstance().defaultViewer == DefaultViewer.TEXT && renderedChanges(e).isNotEmpty()
+            !DefaultViewerOrder.showDiffOpensRendered() && renderedChanges(e).isNotEmpty()
     }
 
     override fun actionPerformed(e: AnActionEvent) {

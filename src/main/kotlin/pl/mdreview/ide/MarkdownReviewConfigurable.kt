@@ -140,7 +140,7 @@ class MarkdownReviewConfigurable : BoundConfigurable(MarkdownReviewBundle.messag
     /** Selects SMART Diff's page in the open Settings dialog; outside the dialog there is nothing to select. */
     private fun openSmartDiffSettings(source: Component?) {
         val dialog = source?.let { Settings.KEY.getData(DataManager.getInstance().getDataContext(it)) } ?: return
-        dialog.find(SMART_DIFF_SETTINGS_ID)?.let { dialog.select(it) }
+        dialog.find(SmartDiffColors.SETTINGS_ID)?.let { dialog.select(it) }
     }
 
     /** The slider works in hundredths of the threshold. */
@@ -155,8 +155,5 @@ class MarkdownReviewConfigurable : BoundConfigurable(MarkdownReviewBundle.messag
     private companion object {
         /** The AsciiDoc plugin's Marketplace page, opened from the missing-plugin line (NFR-11). */
         const val ASCIIDOC_MARKETPLACE_URL = "https://plugins.jetbrains.com/plugin/7391-asciidoc"
-
-        /** The id of SMART Diff's main settings page, which SMART Diff keeps fixed. */
-        const val SMART_DIFF_SETTINGS_ID = "io.github.agadek.smartdiff.settings"
     }
 }

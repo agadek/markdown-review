@@ -55,8 +55,8 @@ on the right edge marks where every change is and which part is on screen, a pil
 none is on screen, and the status bar counts them by type. Ctrl/Cmd+click on a block opens its source in the editor.
 
 **Show Rendered Diff** in the context menu of a Git log commit's changed files, of file history and of the Commit
-window opens the selected Markdown or AsciiDoc changes in the rendered viewer. It is there only while diffs open with
-the text viewer by default; otherwise Show Diff already opens them rendered.
+window opens the selected Markdown or AsciiDoc changes in the rendered viewer. It is hidden while Show Diff already
+opens them rendered in those windows.
 
 Pointing at a block outlines it and shows a small toolbar above it with Edit, Source and More. A summary bar above the
 diff counts the changes by type (click a count to step through them) and shows the block gestures behind its ? button

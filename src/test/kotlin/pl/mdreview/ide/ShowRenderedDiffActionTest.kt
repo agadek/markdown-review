@@ -11,6 +11,7 @@ import com.intellij.openapi.vcs.changes.CurrentContentRevision
 import com.intellij.diff.impl.DiffRequestProcessor
 import com.intellij.diff.impl.DiffSettingsHolder.DiffSettings
 import com.intellij.diff.tools.simple.SimpleDiffTool
+import com.intellij.diff.util.DiffPlaces
 import com.intellij.diff.tools.fragmented.UnifiedDiffTool
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
@@ -49,12 +50,18 @@ class ShowRenderedDiffActionTest : BasePlatformTestCase() {
     private lateinit var savedOrder: List<String>
     private lateinit var savedViewer: Pair<DefaultViewer, DefaultViewer?>
     private val savedJcef = ShowRenderedDiffAction.jcefSupported
+    private lateinit var savedShowDiffOrders: List<List<String>>
 
     override fun setUp() {
         super.setUp()
         savedOrder = DiffSettings.getSettings(DefaultViewerOrder.RENDERED_DIFF_PLACE).diffToolsOrder
         val settings = MarkdownReviewSettings.getInstance()
         savedViewer = settings.defaultViewer to settings.appliedDefaultViewer
+        savedShowDiffOrders = DefaultViewerOrder.SHOW_DIFF_PLACES.map { DiffSettings.getSettings(it).diffToolsOrder }
+        // Show Diff opens text, so only the selection and JCEF decide whether the action shows (FR-32).
+        settings.defaultViewer = DefaultViewer.TEXT
+        DefaultViewerOrder.apply(DefaultViewer.TEXT)
+        ShowRenderedDiffAction.jcefSupported = { true }
     }
 
     override fun tearDown() {
@@ -62,6 +69,7 @@ class ShowRenderedDiffActionTest : BasePlatformTestCase() {
             AsciiDocSupport.uninstall()
             ShowRenderedDiffAction.jcefSupported = savedJcef
             DiffSettings.getSettings(DefaultViewerOrder.RENDERED_DIFF_PLACE).diffToolsOrder = savedOrder
+            DefaultViewerOrder.SHOW_DIFF_PLACES.zip(savedShowDiffOrders) { place, order -> DiffSettings.getSettings(place).diffToolsOrder = order }
             val settings = MarkdownReviewSettings.getInstance()
             settings.defaultViewer = savedViewer.first
             settings.appliedDefaultViewer = savedViewer.second
@@ -153,8 +161,6 @@ class ShowRenderedDiffActionTest : BasePlatformTestCase() {
     }
 
     fun `test action is shown for a Markdown or AsciiDoc change when JCEF is available`() = withAsciiDoc {
-        MarkdownReviewSettings.getInstance().defaultViewer = DefaultViewer.TEXT
-        ShowRenderedDiffAction.jcefSupported = { true }
         val action = ShowRenderedDiffAction()
         for (selected in listOf(change("README.md", "README.md"), change("README.adoc", "README.adoc"))) {
             val e = event(action, selected)
@@ -163,16 +169,25 @@ class ShowRenderedDiffActionTest : BasePlatformTestCase() {
         }
     }
 
-    fun `test FR-32 action is hidden while diffs open rendered anyway, and shown for Text`() {
-        ShowRenderedDiffAction.jcefSupported = { true }
+    fun `test FR-32 action is hidden while Show Diff opens rendered, and shown for Text`() {
         val action = ShowRenderedDiffAction()
-        val settings = MarkdownReviewSettings.getInstance()
         for (viewer in DefaultViewer.entries) {
-            settings.defaultViewer = viewer
+            DefaultViewerOrder.apply(viewer)
             val e = event(action, change("README.md", "README.md"))
             action.update(e)
             assertEquals(viewer.name, viewer == DefaultViewer.TEXT, e.presentation.isEnabledAndVisible)
         }
+    }
+
+    fun `test FR-32 action shows again once one of the windows is switched to another viewer`() {
+        val action = ShowRenderedDiffAction()
+        DefaultViewerOrder.apply(DefaultViewer.RENDERED_SIDE_BY_SIDE)
+        val log = DiffSettings.getSettings(DiffPlaces.VCS_LOG_VIEW)
+        // What choosing the text viewer in a Git log diff does: it moves to the top of that place's order.
+        log.diffToolsOrder = listOf(SimpleDiffTool::class.java.canonicalName) + log.diffToolsOrder
+        val e = event(action, change("README.md", "README.md"))
+        action.update(e)
+        assertTrue(e.presentation.isEnabledAndVisible)
     }
 
     fun `test the Commit window's selection counts, which comes only as CHANGES`() {

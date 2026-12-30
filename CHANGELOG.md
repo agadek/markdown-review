@@ -26,8 +26,9 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
   *Markdown Review Settings*.
 - **Settings point to SMART Diff:** with SMART Diff installed and turned on, Settings | Tools | Markdown Review starts with a link to
   SMART Diff's page, which handles the code outline and review marks.
-- **Show Rendered Diff only when it helps:** the Git log, file history and Commit window show it only while Markdown
-  diffs open with the text viewer by default. Otherwise Show Diff already opens them rendered, with the file list.
+- **Show Rendered Diff only when it helps:** the Git log, file history and Commit window hide it while Show Diff
+  already opens Markdown rendered in all three, with the file list. It is back with the Text default viewer, or after
+  you switch one of those windows to another viewer.
 
 ## [1.6.0] - 2026-12-26
 

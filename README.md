@@ -27,7 +27,7 @@ diff window, so it works wherever the IDE shows a diff of an `.md` or `.adoc` fi
   paragraphs, list items, table rows, code blocks) aligned in rows. Removed blocks have a red background, added ones
   a green background, and the other side keeps an empty placeholder of the same height. Inside changed blocks,
   individual words are highlighted: removed words struck through, added ones underlined. Each changed block's bar
-  carries a glyph (`+` added, `−` removed, `~` modified, `⇅` moved), so the change type does not depend on color.
+  carries a glyph (`+` added, `−` removed, `~` changed, `⇅` moved), so the change type does not depend on color.
   In a window narrower than about 800 pixels, where two columns get cramped, it shows the merged view instead and
   says so above the page; **Show Side by Side** there keeps that window in two columns.
 - **Rendered (merged).** One column: removed words red and struck through, removed blocks red with a "removed"
@@ -72,7 +72,7 @@ the block's lines, for a file under version control.
 Settings | Tools | Markdown Review picks the viewer a Markdown or AsciiDoc diff opens with (**Rendered (side by
 side)**, **Rendered (merged)**, or text), can turn the rendered diff off for Markdown or for AsciiDoc so that format
 keeps IntelliJ's text diff, and holds the whitespace, collapse and large-file options. The pairing threshold,
-remote-image, Mermaid, math and custom stylesheet options are in its collapsed **Advanced** section. The colors of added, removed and modified blocks and of changed words are set per color scheme in
+remote-image, Mermaid, math and custom stylesheet options are in its collapsed **Advanced** section. The colors of added, removed and changed blocks and of changed words are set per color scheme in
 Settings | Editor | Color Scheme | Markdown Review; a color left unset follows the scheme's Diff colors. A custom
 stylesheet (a CSS file under Advanced on the same settings page) can restyle the rendered view, for example to match a documentation
 site, and the Export button on the viewer's toolbar saves the rendered diff as a standalone HTML file or a PDF.

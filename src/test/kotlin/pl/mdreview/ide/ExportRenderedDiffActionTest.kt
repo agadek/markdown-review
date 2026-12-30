@@ -63,7 +63,7 @@ class ExportRenderedDiffActionTest : BasePlatformTestCase() {
         assertTrue(modified.diff!!.bodyHtml.contains("<ins class=\"mdr-ins\">new</ins>"))
 
         assertEquals("Added", render(change(null, "docs/new.md")).change)
-        assertEquals("Deleted", render(change("old.md", null)).change)
+        assertEquals("Removed", render(change("old.md", null)).change)
         assertEquals("Renamed from a.md", render(change("a.md", "b.md")).change)
     }
 

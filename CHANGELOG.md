@@ -12,6 +12,12 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
   Markdown Review on JetBrains Marketplace. **Rate on Marketplace** opens the reviews page, **Remind Me Later** (or
   closing the balloon) asks again in 30 days, and **Don't Ask Again** turns it off. It asks at most three times.
 
+### Changed
+
+- **Same words as SMART Diff:** a block whose words changed is now called *changed* instead of *modified*, in the
+  change counts, the overview strip, the first-run balloon, the settings and Settings | Editor | Color Scheme |
+  Markdown Review. An export calls a file that is gone *Removed* instead of *Deleted*.
+
 ## [1.6.0] - 2026-12-26
 
 ### Added

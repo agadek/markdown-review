@@ -1,7 +1,9 @@
 package pl.mdreview.ide
 
+import com.intellij.openapi.diff.DiffColors
 import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.editor.colors.TextAttributesKey
+import com.intellij.openapi.editor.colors.impl.AbstractColorsScheme
 import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.ui.ColorUtil
@@ -229,6 +231,10 @@ class HtmlPageTest : BasePlatformTestCase() {
         for ((name, color) in custom.values) assertFalse(css, css.contains("$name: $color;"))
     }
 
+    /** No value of the scheme's own: a key with a fallback inherits it again. */
+    private fun unset(key: TextAttributesKey) =
+        if (key.fallbackAttributeKey == null) TextAttributes() else AbstractColorsScheme.INHERITED_ATTRS_MARKER
+
     /** Sets [colors] on the global scheme, runs [block] with SMART Diff reported as [smartDiff], then restores both. */
     private fun withColors(colors: Map<TextAttributesKey, String>, smartDiff: Boolean, block: (String) -> Unit) {
         val scheme = EditorColorsManager.getInstance().globalScheme
@@ -239,16 +245,43 @@ class HtmlPageTest : BasePlatformTestCase() {
             block(HtmlPage.themeCss())
         } finally {
             SmartDiffColors.enabled = enabled
-            for (key in colors.keys) scheme.setAttributes(key, TextAttributes())
+            for (key in colors.keys) scheme.setAttributes(key, unset(key))
         }
     }
 
+    /**
+     * SMART Diff's keys as SMART Diff registers them, with fallbacks to the Diff colors. JUnit 3 builds every test
+     * of the class before it runs one, so this registers them before [SmartDiffColors.key] can look them up by name.
+     */
+    private val smartDiffKeys = mapOf(
+        SmartDiffColors.Kind.ADDED to DiffColors.DIFF_INSERTED,
+        SmartDiffColors.Kind.REMOVED to DiffColors.DIFF_DELETED,
+        SmartDiffColors.Kind.CHANGED to DiffColors.DIFF_MODIFIED,
+        SmartDiffColors.Kind.MOVED to DiffColors.DIFF_MODIFIED,
+    ).mapValues { (kind, fallback) -> TextAttributesKey.createTextAttributesKey("SMARTDIFF_KIND_${kind.name}", fallback) }
+
     private val smartDiffColors = mapOf(
-        SmartDiffColors.key(SmartDiffColors.Kind.ADDED) to "#11aa11",
-        SmartDiffColors.key(SmartDiffColors.Kind.REMOVED) to "#aa1111",
-        SmartDiffColors.key(SmartDiffColors.Kind.CHANGED) to "#1111aa",
-        SmartDiffColors.key(SmartDiffColors.Kind.MOVED) to "#aa11aa",
+        smartDiffKeys.getValue(SmartDiffColors.Kind.ADDED) to "#11aa11",
+        smartDiffKeys.getValue(SmartDiffColors.Kind.REMOVED) to "#aa1111",
+        smartDiffKeys.getValue(SmartDiffColors.Kind.CHANGED) to "#1111aa",
+        smartDiffKeys.getValue(SmartDiffColors.Kind.MOVED) to "#aa11aa",
     )
+
+    fun `test FR-28 a SMART Diff color that only comes from its fallback keeps the derived colors`() {
+        val scheme = EditorColorsManager.getInstance().globalScheme
+        for ((kind, key) in smartDiffKeys) {
+            assertSame(key, SmartDiffColors.key(kind))
+            scheme.setAttributes(key, unset(key))
+            val inherited = scheme.getAttributes(key.fallbackAttributeKey!!)?.backgroundColor
+            assertNotNull(kind.name, inherited)
+            assertEquals(kind.name, inherited, scheme.getAttributes(key)?.backgroundColor)
+        }
+        val before = HtmlPage.themeCss()
+        withColors(emptyMap(), smartDiff = true) { css ->
+            assertEquals(before, css)
+            assertFalse(css, css.contains("--md-moved-bg"))
+        }
+    }
 
     fun `test FR-28 with SMART Diff the blocks and word marks take its colors`() {
         withColors(smartDiffColors, smartDiff = true) { css ->
@@ -297,7 +330,7 @@ class HtmlPageTest : BasePlatformTestCase() {
         withColors(mapOf(MarkdownReviewColors.MOVED_BLOCK to "#456789"), smartDiff = false) { css ->
             assertTrue(css, css.contains("--md-moved-bg: #456789;"))
         }
-        withColors(mapOf(SmartDiffColors.key(SmartDiffColors.Kind.MOVED) to "#aa11aa"), smartDiff = true) { css ->
+        withColors(mapOf(smartDiffKeys.getValue(SmartDiffColors.Kind.MOVED) to "#aa11aa"), smartDiff = true) { css ->
             assertTrue(css, css.contains("--md-moved-bg: #aa11aa;"))
         }
         val diff = CoreMarkdownDiffRenderer().render(RenderRequest("A\n\nB\n\nC\n", "B\n\nC\n\nA\n", ViewMode.SIDE_BY_SIDE))

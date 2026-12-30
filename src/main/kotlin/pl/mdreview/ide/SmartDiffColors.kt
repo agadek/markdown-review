@@ -18,9 +18,17 @@ internal object SmartDiffColors {
     /** Whether SMART Diff is installed and enabled; tests replace it, as SMART Diff is not in the test sandbox. */
     internal var enabled: () -> Boolean = { PluginManagerCore.isPluginInstalled(PLUGIN) && !PluginManagerCore.isDisabled(PLUGIN) }
 
-    /** The background SMART Diff gives [kind] in [scheme], or null without SMART Diff or without a value there. */
-    fun background(scheme: EditorColorsScheme, kind: Kind): Color? =
-        if (!enabled()) null else scheme.getAttributes(key(kind))?.backgroundColor
+    /**
+     * SMART Diff's background for [kind] in [scheme], or null when the scheme has no value of SMART Diff's own: the
+     * keys fall back to IntelliJ's Diff colors, and a color that only comes from that fallback counts as missing.
+     * Call only while [enabled] is true.
+     */
+    fun background(scheme: EditorColorsScheme, kind: Kind): Color? {
+        val key = key(kind)
+        val color = MarkdownReviewColors.background(scheme, key) ?: return null
+        val fallback = key.fallbackAttributeKey ?: return color
+        return if (color == MarkdownReviewColors.background(scheme, fallback)) null else color
+    }
 
     internal fun key(kind: Kind): TextAttributesKey = TextAttributesKey.find("SMARTDIFF_KIND_${kind.name}")
 }

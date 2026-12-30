@@ -221,7 +221,8 @@ object HtmlPage {
         // Colors the user set under Editor | Color Scheme | Markdown Review win over the derived ones.
         // Next come SMART Diff's colors, when it is installed (FR-28); a SMART Diff color is used as it is.
         fun custom(key: TextAttributesKey) = MarkdownReviewColors.background(scheme, key)
-        fun smartDiff(kind: SmartDiffColors.Kind) = SmartDiffColors.background(scheme, kind)
+        val smartDiffEnabled = SmartDiffColors.enabled()
+        fun smartDiff(kind: SmartDiffColors.Kind) = if (smartDiffEnabled) SmartDiffColors.background(scheme, kind) else null
         val removedBase = smartDiff(SmartDiffColors.Kind.REMOVED) ?: derivedRemovedBg
         val addedBase = smartDiff(SmartDiffColors.Kind.ADDED) ?: added
         val removedBg = custom(MarkdownReviewColors.REMOVED_BLOCK) ?: removedBase

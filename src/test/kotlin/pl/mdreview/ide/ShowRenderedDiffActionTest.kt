@@ -152,11 +152,23 @@ class ShowRenderedDiffActionTest : BasePlatformTestCase() {
     }
 
     fun `test action is shown for a Markdown or AsciiDoc change when JCEF is available`() = withAsciiDoc {
+        MarkdownReviewSettings.getInstance().defaultViewer = DefaultViewer.TEXT
         val action = ShowRenderedDiffAction()
         for (selected in listOf(change("README.md", "README.md"), change("README.adoc", "README.adoc"))) {
             val e = event(action, selected)
             action.update(e)
             assertEquals(JBCefApp.isSupported(), e.presentation.isEnabledAndVisible)
+        }
+    }
+
+    fun `test FR-32 action is hidden while diffs open rendered anyway`() {
+        val action = ShowRenderedDiffAction()
+        val settings = MarkdownReviewSettings.getInstance()
+        for (viewer in listOf(DefaultViewer.RENDERED_SIDE_BY_SIDE, DefaultViewer.RENDERED_MERGED)) {
+            settings.defaultViewer = viewer
+            val e = event(action, change("README.md", "README.md"))
+            action.update(e)
+            assertFalse(viewer.name, e.presentation.isEnabledAndVisible)
         }
     }
 

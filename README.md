@@ -23,14 +23,14 @@ diff window, so it works wherever the IDE shows a diff of an `.md` or `.adoc` fi
 
 ## What the plugin does
 
-- **Rendered (side by side).** The left and right versions are rendered in two columns, with blocks (headings,
+- **Rendered side-by-side viewer.** The left and right versions are rendered in two columns, with blocks (headings,
   paragraphs, list items, table rows, code blocks) aligned in rows. Removed blocks have a red background, added ones
   a green background, and the other side keeps an empty placeholder of the same height. Inside changed blocks,
   individual words are highlighted: removed words struck through, added ones underlined. Each changed block's bar
   carries a glyph (`+` added, `−` removed, `~` changed, `⇅` moved), so the change type does not depend on color.
   In a window narrower than about 800 pixels, where two columns get cramped, it shows the merged view instead and
   says so above the page; **Show Side by Side** there keeps that window in two columns.
-- **Rendered (merged).** One column: removed words red and struck through, removed blocks red with a "removed"
+- **Rendered merged viewer.** One column: removed words red and struck through, removed blocks red with a "removed"
   tag, added parts green. Handy for reading a large change quickly.
 - **Mermaid diagrams.** ` ```mermaid ` blocks are drawn as diagrams, offline, in the editor's light or dark theme.
   A changed diagram shows the old and the new drawing side by side, with a "Show source changes" toggle for the line
@@ -55,8 +55,8 @@ on the right edge marks where every change is and which part is on screen, a pil
 none is on screen, and the status bar counts them by type. Ctrl/Cmd+click on a block opens its source in the editor.
 
 **Show Rendered Diff** in the context menu of a Git log commit's changed files, of file history and of the Commit
-window opens the selected Markdown or AsciiDoc changes in the rendered viewer, even when diffs open with the text
-viewer by default.
+window opens the selected Markdown or AsciiDoc changes in the rendered viewer. It is there only while diffs open with
+the text viewer by default; otherwise Show Diff already opens them rendered.
 
 Pointing at a block outlines it and shows a small toolbar above it with Edit, Source and More. A summary bar above the
 diff counts the changes by type (click a count to step through them) and shows the block gestures behind its ? button
@@ -69,8 +69,8 @@ the block's lines, for a file under version control.
 
 ![Rendered merged diff in a dark theme, with the overview strip on the right edge](docs/screenshots/merged-dark.png)
 
-Settings | Tools | Markdown Review picks the viewer a Markdown or AsciiDoc diff opens with (**Rendered (side by
-side)**, **Rendered (merged)**, or text), can turn the rendered diff off for Markdown or for AsciiDoc so that format
+Settings | Tools | Markdown Review picks the viewer a Markdown or AsciiDoc diff opens with (rendered side by
+side, rendered merged, or text), can turn the rendered diff off for Markdown or for AsciiDoc so that format
 keeps IntelliJ's text diff, and holds the whitespace, collapse and large-file options. The pairing threshold,
 remote-image, Mermaid, math and custom stylesheet options are in its collapsed **Advanced** section. The colors of added, removed and changed blocks and of changed words are set per color scheme in
 Settings | Editor | Color Scheme | Markdown Review; a color left unset follows the scheme's Diff colors. A custom

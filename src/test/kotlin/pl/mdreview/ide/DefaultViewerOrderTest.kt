@@ -79,8 +79,8 @@ class DefaultViewerOrderTest : BasePlatformTestCase() {
         // ADR 0001 stores the order by class name; the format-neutral display names must not change them.
         assertEquals("pl.mdreview.ide.RenderedSideBySideTool", sideBySide)
         assertEquals("pl.mdreview.ide.RenderedMergedTool", merged)
-        assertEquals("Rendered (side by side)", RenderedSideBySideTool().name)
-        assertEquals("Rendered (merged)", RenderedMergedTool().name)
+        assertEquals("Rendered side-by-side viewer", RenderedSideBySideTool().name)
+        assertEquals("Rendered merged viewer", RenderedMergedTool().name)
     }
 
     fun `test each setting decides the first viewer of every known place`() {

@@ -1,8 +1,11 @@
 package pl.mdreview.ide
 
+import com.intellij.ide.DataManager
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.options.BoundConfigurable
+import com.intellij.openapi.options.ShowSettingsUtil
+import com.intellij.openapi.options.ex.Settings
 import com.intellij.openapi.ui.DialogPanel
 import com.intellij.ui.dsl.builder.AlignX
 import com.intellij.ui.dsl.builder.RightGap
@@ -15,6 +18,7 @@ import com.intellij.ui.dsl.builder.panel
 import com.intellij.ui.dsl.builder.toNullableProperty
 import com.intellij.ui.dsl.listCellRenderer.textListCellRenderer
 import pl.mdreview.api.DiffOptions
+import java.awt.Component
 import java.util.Hashtable
 import java.util.Locale
 import javax.swing.JLabel
@@ -25,6 +29,12 @@ class MarkdownReviewConfigurable : BoundConfigurable(MarkdownReviewBundle.messag
     private val settings get() = MarkdownReviewSettings.getInstance()
 
     override fun createPanel(): DialogPanel = panel {
+        if (SmartDiffColors.enabled()) {
+            // FR-31: point to the plugin that owns the code side of the diff window.
+            row(MarkdownReviewBundle.message("settings.smart.diff")) {
+                link(MarkdownReviewBundle.message("settings.smart.diff.link")) { event -> openSmartDiffSettings(event.source as? Component) }
+            }
+        }
         row(MarkdownReviewBundle.message("settings.default.viewer")) {
             comboBox(DefaultViewer.entries, textListCellRenderer<DefaultViewer?> { it?.let { viewer -> MarkdownReviewBundle.message(viewer.messageKey) } })
                 .bindItem(settings::defaultViewer.toNullableProperty())
@@ -128,6 +138,17 @@ class MarkdownReviewConfigurable : BoundConfigurable(MarkdownReviewBundle.messag
             settings.customCssPath != defaults.customCssPath
     }
 
+    /** Selects SMART Diff's page in the open Settings dialog, or opens the dialog on it. */
+    private fun openSmartDiffSettings(source: Component?) {
+        val dialog = source?.let { Settings.KEY.getData(DataManager.getInstance().getDataContext(it)) }
+        val page = dialog?.find(SMART_DIFF_SETTINGS_ID)
+        if (dialog != null && page != null) {
+            dialog.select(page)
+        } else {
+            ShowSettingsUtil.getInstance().showSettingsDialog(null, MarkdownReviewBundle.message("settings.smart.diff.link"))
+        }
+    }
+
     /** The slider works in hundredths of the threshold. */
     private fun percent(threshold: Double) = Math.round(threshold * 100).toInt()
 
@@ -140,5 +161,8 @@ class MarkdownReviewConfigurable : BoundConfigurable(MarkdownReviewBundle.messag
     private companion object {
         /** The AsciiDoc plugin's Marketplace page, opened from the missing-plugin line (NFR-11). */
         const val ASCIIDOC_MARKETPLACE_URL = "https://plugins.jetbrains.com/plugin/7391-asciidoc"
+
+        /** The id of SMART Diff's main settings page, which SMART Diff keeps fixed. */
+        const val SMART_DIFF_SETTINGS_ID = "io.github.agadek.smartdiff.settings"
     }
 }

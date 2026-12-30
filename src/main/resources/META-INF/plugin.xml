@@ -113,7 +113,9 @@
             <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
             <add-to-group group-id="ToolsMenu" anchor="last"/>
         </action>
-        <!-- P3.4: changed files of a Git log commit, file history revisions and the Commit window's changes. -->
+        <!-- P3.4: changed files of a Git log commit, file history revisions and the Commit window's changes. In the Git
+             log, "first" in its group still comes after the platform's Show Diff, which the browser puts before the
+             group (FR-32). -->
         <action id="MarkdownReview.ShowRenderedDiff" class="pl.mdreview.ide.ShowRenderedDiffAction"
                 icon="pl.mdreview.ide.MarkdownReviewIcons.RENDERED_SIDE_BY_SIDE">
             <add-to-group group-id="Vcs.Log.ChangesBrowser.Popup" anchor="first"/>

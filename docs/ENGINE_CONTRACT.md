@@ -217,7 +217,7 @@ Markdown `.mdr-mermaid*` and `.mdr-math*` markup and page scripts, so the source
 settings work unchanged.
 
 ## What the IDE does
-- Registers two viewers in IntelliJ's diff window (`diff.DiffTool`): "Rendered (side by side)" and "Rendered (merged)";
+- Registers two viewers in IntelliJ's diff window (`diff.DiffTool`): "Rendered side-by-side viewer" and "Rendered merged viewer";
   the text diff is the built-in viewer. Both viewers serve Markdown and AsciiDoc.
 - Accepts an AsciiDoc request only while the optional integration is available; without the AsciiDoc plugin the
   viewers report `canShow = false` for AsciiDoc and the text viewer stays. A pair of different formats, such as a

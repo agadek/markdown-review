@@ -21,6 +21,13 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 - **Same colors as SMART Diff:** with SMART Diff installed, added, removed, changed and moved blocks use SMART Diff's
   colors from Settings | Editor | Color Scheme | SMART Diff, unless you set your own on the Markdown Review page, which
   now also has a Moved block color.
+- **Same naming as the diff window:** the viewers are now called *Rendered side-by-side viewer* and *Rendered merged
+  viewer*, the first-run balloon's links are in sentence case, and the rendered viewer's settings button says
+  *Markdown Review Settings*.
+- **Settings point to SMART Diff:** with SMART Diff installed, Settings | Tools | Markdown Review starts with a link to
+  SMART Diff's page, which handles the code outline and review marks.
+- **Show Rendered Diff only when it helps:** the Git log, file history and Commit window show it only while Markdown
+  diffs open with the text viewer by default. Otherwise Show Diff already opens them rendered, with the file list.
 
 ## [1.6.0] - 2026-12-26
 

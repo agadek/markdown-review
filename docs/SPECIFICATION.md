@@ -22,7 +22,7 @@ only the plugin; AsciiDoc diffs also need the JetBrains AsciiDoc plugin, which s
 |---|---|---|
 | FR-1 | Side-by-side comparison of the rendered old and new versions. | Shipped |
 | FR-2 | Blocks (headings, paragraphs, list items, table rows, code lines) aligned in rows across both sides; a side without a block keeps an empty placeholder of the same height. | Shipped |
-| FR-3 | Removed blocks on a red background, added blocks on green, changed words highlighted inside a modified block. | Shipped |
+| FR-3 | Removed blocks on a red background, added blocks on green, changed words highlighted inside a changed block. | Shipped |
 | FR-4 | Merged view: one column, removed words red and struck through, removed blocks red, muted and tagged, added text green. | Shipped |
 | FR-6 | Navigation between changes (F7 / Shift+F7) and a change counter. | Shipped |
 | FR-7 | Ignore whitespace and source-only reflow, such as a re-wrapped paragraph. | Shipped (diff window settings menu) |
@@ -33,7 +33,7 @@ only the plugin; AsciiDoc diffs also need the JetBrains AsciiDoc plugin, which s
 | FR-14 | Ctrl/Cmd+click on a block opens its source line in the editor. | Shipped |
 | FR-15 | Detect moved blocks and show them as moved rather than removed and added. | Shipped (P2.7) |
 | FR-16 | AsciiDoc files (`.adoc`, `.asciidoc` and any file of the AsciiDoc plugin's file type) open in the rendered viewers wherever Markdown files do: the Commit window, Git log, file history, branch comparison, pull request review, **Show Rendered Diff** and **Compare Rendered Files...**. | Shipped (P4.6) |
-| FR-17 | The block diff of FR-1 to FR-4, FR-6 and FR-7 for AsciiDoc: section titles, paragraphs, list items (unordered, ordered, checklists, description lists, callout lists), table rows, lines of listing and literal blocks, admonitions, block titles, images, footnotes, thematic and page breaks, and the document header are aligned in rows, with word diffs in modified blocks. | Shipped (P4.3, P4.4) |
+| FR-17 | The block diff of FR-1 to FR-4, FR-6 and FR-7 for AsciiDoc: section titles, paragraphs, list items (unordered, ordered, checklists, description lists, callout lists), table rows, lines of listing and literal blocks, admonitions, block titles, images, footnotes, thematic and page breaks, and the document header are aligned in rows, with word diffs in changed blocks. | Shipped (P4.3, P4.4) |
 | FR-18 | Changes the visible text does not show are marked, as for Markdown: a changed section level, admonition type, block title, source language, link or image target, cross-reference target, checklist state, or an attribute entry. | Shipped (P4.4) |
 | FR-19 | Delimited blocks keep their structure: example, sidebar, quote, verse, open and admonition blocks frame the blocks inside them like a Markdown blockquote or alert does, on both sides of the diff. | Shipped (P4.4) |
 | FR-20 | Per-block revert and apply (FR-12), block source editing (FR-13), Ctrl/Cmd+click to source (FR-14), moved blocks (FR-15) and the block menu (P3.4) work on AsciiDoc blocks, through the IDE document, with one Undo step per edit. | Shipped (P4.5, P4.6) |
@@ -43,6 +43,7 @@ only the plugin; AsciiDoc diffs also need the JetBrains AsciiDoc plugin, which s
 | FR-24 | AsciiDoc comments (`//` and `////`) are hidden unless they changed, like HTML comments in Markdown. | Shipped (P4.3) |
 | FR-25 | AsciiMath formulas (`asciimath:[...]`, `[asciimath]` blocks, and `stem` when the document's `stem` attribute is unset or `asciimath`) are drawn with the bundled KaTeX, compared and toggled like `latexmath` formulas; a formula that cannot be converted stays source and is marked. | Shipped (P4.9) |
 | FR-26 | Rendered diffs can be turned off per format: with Markdown or AsciiDoc unchecked in the settings, that format's diffs open in IntelliJ's text viewer and the rendered actions skip it. Both are on by default. | Implemented for the next release, see [ADR 0009](adr/0009-per-format-switch.md) |
+| FR-27 | A removed and an added block paired with a word diff is a *changed* block in everything the user reads: the change counts, the change summary, the overview strip, the first-run balloon, the settings and the Color Scheme page, as SMART Diff calls it. An export names a file that is gone *Removed*; *Modified* is only a file's status in an export. | Implemented for the next release |
 
 The text diff is IntelliJ's built-in viewer, one click away in the diff window's viewer switcher.
 
@@ -51,7 +52,7 @@ The text diff is IntelliJ's built-in viewer, one click away in the diff window's
 - Default viewer for Markdown and AsciiDoc diffs.
 - Show rendered diffs for Markdown and for AsciiDoc, each on by default (FR-26).
 - Ignore whitespace and line wrapping; collapse unchanged blocks.
-- Pairing threshold: the word similarity at which a removed and an added block show as one modified block with a
+- Pairing threshold: the word similarity at which a removed and an added block show as one changed block with a
   word diff. Default 0.5, adjustable from 0.2 to 0.8; changing it re-renders open diffs.
 - Large-file limits (NFR-4).
 - Load remote images (NFR-8), off by default.

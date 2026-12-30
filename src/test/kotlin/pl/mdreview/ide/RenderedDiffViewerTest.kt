@@ -127,7 +127,7 @@ class RenderedDiffViewerTest : BasePlatformTestCase() {
             block(4, BlockStatus.REMOVED, movedTo = 7),
             block(7, BlockStatus.ADDED, movedFrom = 4),
         )
-        assertEquals(listOf("2 added", "1 modified", "1 moved"), RenderedDiffViewer.changeSummary(changes))
+        assertEquals(listOf("2 added", "1 changed", "1 moved"), RenderedDiffViewer.changeSummary(changes))
         assertEmpty(RenderedDiffViewer.changeSummary(emptyList()))
     }
 

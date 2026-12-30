@@ -137,7 +137,7 @@ class HtmlExportTest {
             listOf(
                 HtmlExport.ExportedFile("docs/a&b.md", "Modified", diff),
                 HtmlExport.ExportedFile("README.md", "Modified", same),
-                HtmlExport.ExportedFile("gone.md", "Deleted", null, "Cannot load the content of gone.md"),
+                HtmlExport.ExportedFile("gone.md", "Removed", null, "Cannot load the content of gone.md"),
             ),
             "No differences",
         )

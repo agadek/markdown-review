@@ -3,6 +3,7 @@ package pl.mdreview.ide
 import com.intellij.ide.util.PropertiesComponent
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.ui.components.ActionLink
+import com.intellij.util.ui.UIUtil
 import com.intellij.util.xmlb.XmlSerializer
 import pl.mdreview.api.DiffOptions
 import pl.mdreview.api.DocumentFormat
@@ -176,7 +177,8 @@ class MarkdownReviewSettingsTest : BasePlatformTestCase() {
                 try {
                     val component = configurable.createComponent()
                     assertEquals(smartDiff, labelTexts(component).contains("Code outline and review marks:"))
-                    assertEquals(smartDiff, linkTexts(component).contains("SMART Diff"))
+                    val links = UIUtil.findComponentsOfType(component, ActionLink::class.java).map { it.text }
+                    assertEquals(smartDiff, links.contains("SMART Diff"))
                 } finally {
                     configurable.disposeUIResources()
                 }
@@ -184,15 +186,6 @@ class MarkdownReviewSettingsTest : BasePlatformTestCase() {
         } finally {
             SmartDiffColors.enabled = enabled
         }
-    }
-
-    /** All link texts in [component]'s tree. */
-    private fun linkTexts(component: Component?): List<String> {
-        if (component == null) return emptyList()
-        val texts = mutableListOf<String>()
-        if (component is ActionLink) texts += component.text
-        if (component is Container) component.components.forEach { texts += linkTexts(it) }
-        return texts
     }
 
     /** All label texts in [component]'s tree, for the non-option status line. */

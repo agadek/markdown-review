@@ -42,7 +42,7 @@ open class ShowRenderedDiffAction : DumbAwareAction() {
 
     override fun update(e: AnActionEvent) {
         // FR-32: while diffs open rendered anyway, Show Diff is the better way in, with the file list and review marks.
-        e.presentation.isEnabledAndVisible = e.project != null && JBCefApp.isSupported() &&
+        e.presentation.isEnabledAndVisible = e.project != null && jcefSupported() &&
             MarkdownReviewSettings.getInstance().defaultViewer == DefaultViewer.TEXT && renderedChanges(e).isNotEmpty()
     }
 
@@ -103,6 +103,9 @@ open class ShowRenderedDiffAction : DumbAwareAction() {
     }
 
     companion object {
+        /** Whether the rendered viewer can run here; tests replace it, as JCEF may be missing in the test sandbox. */
+        internal var jcefSupported: () -> Boolean = { JBCefApp.isSupported() }
+
         /**
          * The selected Markdown or AsciiDoc changes, in selection order; F7 and the file list of the window walk them.
          * The Git log and file history give their selection as [VcsDataKeys.SELECTED_CHANGES]; the Commit window's

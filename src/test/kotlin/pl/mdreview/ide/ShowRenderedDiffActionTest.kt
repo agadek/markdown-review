@@ -22,7 +22,6 @@ import com.intellij.openapi.vcs.changes.ContentRevision
 import com.intellij.openapi.vcs.history.VcsRevisionNumber
 import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import com.intellij.ui.jcef.JBCefApp
 import com.intellij.vcsUtil.VcsUtil
 import pl.mdreview.api.DocumentFormat
 
@@ -49,6 +48,7 @@ class ShowRenderedDiffActionTest : BasePlatformTestCase() {
 
     private lateinit var savedOrder: List<String>
     private lateinit var savedViewer: Pair<DefaultViewer, DefaultViewer?>
+    private val savedJcef = ShowRenderedDiffAction.jcefSupported
 
     override fun setUp() {
         super.setUp()
@@ -60,6 +60,7 @@ class ShowRenderedDiffActionTest : BasePlatformTestCase() {
     override fun tearDown() {
         try {
             AsciiDocSupport.uninstall()
+            ShowRenderedDiffAction.jcefSupported = savedJcef
             DiffSettings.getSettings(DefaultViewerOrder.RENDERED_DIFF_PLACE).diffToolsOrder = savedOrder
             val settings = MarkdownReviewSettings.getInstance()
             settings.defaultViewer = savedViewer.first
@@ -153,22 +154,24 @@ class ShowRenderedDiffActionTest : BasePlatformTestCase() {
 
     fun `test action is shown for a Markdown or AsciiDoc change when JCEF is available`() = withAsciiDoc {
         MarkdownReviewSettings.getInstance().defaultViewer = DefaultViewer.TEXT
+        ShowRenderedDiffAction.jcefSupported = { true }
         val action = ShowRenderedDiffAction()
         for (selected in listOf(change("README.md", "README.md"), change("README.adoc", "README.adoc"))) {
             val e = event(action, selected)
             action.update(e)
-            assertEquals(JBCefApp.isSupported(), e.presentation.isEnabledAndVisible)
+            assertTrue(e.presentation.isEnabledAndVisible)
         }
     }
 
-    fun `test FR-32 action is hidden while diffs open rendered anyway`() {
+    fun `test FR-32 action is hidden while diffs open rendered anyway, and shown for Text`() {
+        ShowRenderedDiffAction.jcefSupported = { true }
         val action = ShowRenderedDiffAction()
         val settings = MarkdownReviewSettings.getInstance()
-        for (viewer in listOf(DefaultViewer.RENDERED_SIDE_BY_SIDE, DefaultViewer.RENDERED_MERGED)) {
+        for (viewer in DefaultViewer.entries) {
             settings.defaultViewer = viewer
             val e = event(action, change("README.md", "README.md"))
             action.update(e)
-            assertFalse(viewer.name, e.presentation.isEnabledAndVisible)
+            assertEquals(viewer.name, viewer == DefaultViewer.TEXT, e.presentation.isEnabledAndVisible)
         }
     }
 

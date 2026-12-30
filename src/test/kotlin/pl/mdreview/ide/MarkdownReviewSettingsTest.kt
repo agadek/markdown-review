@@ -2,6 +2,8 @@ package pl.mdreview.ide
 
 import com.intellij.ide.util.PropertiesComponent
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.ui.components.ActionLink
+import com.intellij.util.ui.UIUtil
 import com.intellij.util.xmlb.XmlSerializer
 import pl.mdreview.api.DiffOptions
 import pl.mdreview.api.DocumentFormat
@@ -166,6 +168,26 @@ class MarkdownReviewSettingsTest : BasePlatformTestCase() {
         }
     }
 
+    fun `test FR-31 settings page links to SMART Diff only while it is installed and enabled`() {
+        val enabled = SmartDiffColors.enabled
+        try {
+            for (smartDiff in listOf(true, false)) {
+                SmartDiffColors.enabled = { smartDiff }
+                val configurable = MarkdownReviewConfigurable()
+                try {
+                    val component = configurable.createComponent()
+                    assertEquals(smartDiff, labelTexts(component).contains("Code outline and review marks:"))
+                    val links = UIUtil.findComponentsOfType(component, ActionLink::class.java).map { it.text }
+                    assertEquals(smartDiff, links.contains("SMART Diff"))
+                } finally {
+                    configurable.disposeUIResources()
+                }
+            }
+        } finally {
+            SmartDiffColors.enabled = enabled
+        }
+    }
+
     /** All label texts in [component]'s tree, for the non-option status line. */
     private fun labelTexts(component: Component?): List<String> {
         if (component == null) return emptyList()
@@ -191,6 +213,12 @@ class MarkdownReviewSettingsTest : BasePlatformTestCase() {
         } finally {
             settings.loadState(XmlSerializer.deserialize(saved, MarkdownReviewSettings.SettingsState::class.java))
         }
+    }
+
+    fun `test FR-30 the first-run balloon's links are in sentence case`() {
+        assertEquals("Open text diff by default", MarkdownReviewBundle.message("first.run.text.diff"))
+        assertEquals("Settings", MarkdownReviewBundle.message("first.run.settings"))
+        assertEquals("Got it", MarkdownReviewBundle.message("first.run.got.it"))
     }
 
     fun `test the first-run balloon is shown once and names the change shortcuts`() {

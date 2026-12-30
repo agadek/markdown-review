@@ -40,6 +40,9 @@ object DefaultViewerOrder {
      */
     const val RENDERED_DIFF_PLACE = "MarkdownReview.RenderedDiff"
 
+    /** The diff window kinds that Show Diff opens from where **Show Rendered Diff** is offered: Git log, file history, Commit window. */
+    val SHOW_DIFF_PLACES = listOf(DiffPlaces.VCS_LOG_VIEW, DiffPlaces.VCS_FILE_HISTORY_VIEW, DiffPlaces.CHANGES_VIEW)
+
     private val RENDERED_TOOLS = listOf(RenderedSideBySideTool::class.java, RenderedMergedTool::class.java)
         .map { it.canonicalName }
     private val TEXT_TOOLS = listOf(SimpleDiffTool::class.java, UnifiedDiffTool::class.java)
@@ -92,6 +95,16 @@ object DefaultViewerOrder {
             ?: RENDERED_TOOLS[if (viewer == DefaultViewer.RENDERED_MERGED) 1 else 0]
         return moveToFront(current, tool)
     }
+
+    /**
+     * Whether Show Diff opens Markdown rendered in every place of [SHOW_DIFF_PLACES] (FR-32): each place's order starts
+     * with a rendered viewer, as a rendered default viewer sets it. A viewer the user switched to in one of those windows
+     * comes first there and makes this false. These places exist once [apply] has run, so reading them adds none.
+     */
+    fun showDiffOpensRendered(): Boolean = SHOW_DIFF_PLACES.all { opensRendered(DiffSettings.getSettings(it).diffToolsOrder) }
+
+    /** Whether a place with this tool [order] opens a Markdown diff in a rendered viewer. */
+    fun opensRendered(order: List<String>): Boolean = order.firstOrNull() in RENDERED_TOOLS
 
     private fun moveToFront(current: List<String>, tool: String) = listOf(tool) + current.filter { it != tool }
 }

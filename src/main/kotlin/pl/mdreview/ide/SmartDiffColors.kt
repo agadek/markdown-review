@@ -15,6 +15,9 @@ internal object SmartDiffColors {
 
     private val PLUGIN = PluginId.getId("io.github.agadek.smartdiff")
 
+    /** The id of SMART Diff's main settings page, which SMART Diff keeps fixed (FR-31). */
+    const val SETTINGS_ID = "io.github.agadek.smartdiff.settings"
+
     /** Whether SMART Diff is installed and enabled; tests replace it, as SMART Diff is not in the test sandbox. */
     internal var enabled: () -> Boolean = { PluginManagerCore.isPluginInstalled(PLUGIN) && !PluginManagerCore.isDisabled(PLUGIN) }
 

@@ -412,7 +412,8 @@ class RenderedDiffViewerTest : BasePlatformTestCase() {
             actions.drop(3),
         )
         assertEquals("Show Whole File", viewer.showWholeFileAction.templatePresentation.text)
-        assertEquals("Settings", viewer.settingsAction.templatePresentation.text)
+        // FR-30: says whose settings, like SMART Diff's button.
+        assertEquals("Markdown Review Settings", viewer.settingsAction.templatePresentation.text)
         assertEquals(
             "Open Settings | Tools | Markdown Review",
             viewer.settingsAction.templatePresentation.description,

@@ -11,6 +11,7 @@ import com.intellij.openapi.vcs.changes.CurrentContentRevision
 import com.intellij.diff.impl.DiffRequestProcessor
 import com.intellij.diff.impl.DiffSettingsHolder.DiffSettings
 import com.intellij.diff.tools.simple.SimpleDiffTool
+import com.intellij.diff.util.DiffPlaces
 import com.intellij.diff.tools.fragmented.UnifiedDiffTool
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
@@ -22,7 +23,6 @@ import com.intellij.openapi.vcs.changes.ContentRevision
 import com.intellij.openapi.vcs.history.VcsRevisionNumber
 import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import com.intellij.ui.jcef.JBCefApp
 import com.intellij.vcsUtil.VcsUtil
 import pl.mdreview.api.DocumentFormat
 
@@ -49,18 +49,27 @@ class ShowRenderedDiffActionTest : BasePlatformTestCase() {
 
     private lateinit var savedOrder: List<String>
     private lateinit var savedViewer: Pair<DefaultViewer, DefaultViewer?>
+    private val savedJcef = ShowRenderedDiffAction.jcefSupported
+    private lateinit var savedShowDiffOrders: List<List<String>>
 
     override fun setUp() {
         super.setUp()
         savedOrder = DiffSettings.getSettings(DefaultViewerOrder.RENDERED_DIFF_PLACE).diffToolsOrder
         val settings = MarkdownReviewSettings.getInstance()
         savedViewer = settings.defaultViewer to settings.appliedDefaultViewer
+        savedShowDiffOrders = DefaultViewerOrder.SHOW_DIFF_PLACES.map { DiffSettings.getSettings(it).diffToolsOrder }
+        // Show Diff opens text, so only the selection and JCEF decide whether the action shows (FR-32).
+        settings.defaultViewer = DefaultViewer.TEXT
+        DefaultViewerOrder.apply(DefaultViewer.TEXT)
+        ShowRenderedDiffAction.jcefSupported = { true }
     }
 
     override fun tearDown() {
         try {
             AsciiDocSupport.uninstall()
+            ShowRenderedDiffAction.jcefSupported = savedJcef
             DiffSettings.getSettings(DefaultViewerOrder.RENDERED_DIFF_PLACE).diffToolsOrder = savedOrder
+            DefaultViewerOrder.SHOW_DIFF_PLACES.zip(savedShowDiffOrders) { place, order -> DiffSettings.getSettings(place).diffToolsOrder = order }
             val settings = MarkdownReviewSettings.getInstance()
             settings.defaultViewer = savedViewer.first
             settings.appliedDefaultViewer = savedViewer.second
@@ -156,8 +165,29 @@ class ShowRenderedDiffActionTest : BasePlatformTestCase() {
         for (selected in listOf(change("README.md", "README.md"), change("README.adoc", "README.adoc"))) {
             val e = event(action, selected)
             action.update(e)
-            assertEquals(JBCefApp.isSupported(), e.presentation.isEnabledAndVisible)
+            assertTrue(e.presentation.isEnabledAndVisible)
         }
+    }
+
+    fun `test FR-32 action is hidden while Show Diff opens rendered, and shown for Text`() {
+        val action = ShowRenderedDiffAction()
+        for (viewer in DefaultViewer.entries) {
+            DefaultViewerOrder.apply(viewer)
+            val e = event(action, change("README.md", "README.md"))
+            action.update(e)
+            assertEquals(viewer.name, viewer == DefaultViewer.TEXT, e.presentation.isEnabledAndVisible)
+        }
+    }
+
+    fun `test FR-32 action shows again once one of the windows is switched to another viewer`() {
+        val action = ShowRenderedDiffAction()
+        DefaultViewerOrder.apply(DefaultViewer.RENDERED_SIDE_BY_SIDE)
+        val log = DiffSettings.getSettings(DiffPlaces.VCS_LOG_VIEW)
+        // What choosing the text viewer in a Git log diff does: it moves to the top of that place's order.
+        log.diffToolsOrder = listOf(SimpleDiffTool::class.java.canonicalName) + log.diffToolsOrder
+        val e = event(action, change("README.md", "README.md"))
+        action.update(e)
+        assertTrue(e.presentation.isEnabledAndVisible)
     }
 
     fun `test the Commit window's selection counts, which comes only as CHANGES`() {

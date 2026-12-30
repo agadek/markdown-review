@@ -170,9 +170,9 @@ class MarkdownDiffToolsTest : BasePlatformTestCase() {
         assertEquals(JBCefApp.isSupported(), RenderedMergedTool().canShow(context, request))
     }
 
-    fun `test tool names and tooltips come from the bundle`() {
-        assertEquals("Rendered (side by side)", RenderedSideBySideTool().name)
-        assertEquals("Rendered (merged)", RenderedMergedTool().name)
+    fun `test FR-30 tool names read like the other viewers, and tooltips come from the bundle`() {
+        assertEquals("Rendered side-by-side viewer", RenderedSideBySideTool().name)
+        assertEquals("Rendered merged viewer", RenderedMergedTool().name)
         assertTrue(RenderedSideBySideTool().getTooltip().contains("Markdown"))
         assertTrue(RenderedSideBySideTool().getTooltip().contains("AsciiDoc"))
         assertTrue(RenderedMergedTool().getTooltip().contains("Markdown"))

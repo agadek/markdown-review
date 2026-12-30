@@ -1,8 +1,10 @@
 package pl.mdreview.ide
 
+import com.intellij.ide.DataManager
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.options.BoundConfigurable
+import com.intellij.openapi.options.ex.Settings
 import com.intellij.openapi.ui.DialogPanel
 import com.intellij.ui.dsl.builder.AlignX
 import com.intellij.ui.dsl.builder.RightGap
@@ -15,6 +17,7 @@ import com.intellij.ui.dsl.builder.panel
 import com.intellij.ui.dsl.builder.toNullableProperty
 import com.intellij.ui.dsl.listCellRenderer.textListCellRenderer
 import pl.mdreview.api.DiffOptions
+import java.awt.Component
 import java.util.Hashtable
 import java.util.Locale
 import javax.swing.JLabel
@@ -25,6 +28,12 @@ class MarkdownReviewConfigurable : BoundConfigurable(MarkdownReviewBundle.messag
     private val settings get() = MarkdownReviewSettings.getInstance()
 
     override fun createPanel(): DialogPanel = panel {
+        if (SmartDiffColors.enabled()) {
+            // FR-31: point to the plugin that owns the code side of the diff window.
+            row(MarkdownReviewBundle.message("settings.smart.diff")) {
+                link(MarkdownReviewBundle.message("settings.smart.diff.link")) { event -> openSmartDiffSettings(event.source as? Component) }
+            }
+        }
         row(MarkdownReviewBundle.message("settings.default.viewer")) {
             comboBox(DefaultViewer.entries, textListCellRenderer<DefaultViewer?> { it?.let { viewer -> MarkdownReviewBundle.message(viewer.messageKey) } })
                 .bindItem(settings::defaultViewer.toNullableProperty())
@@ -126,6 +135,12 @@ class MarkdownReviewConfigurable : BoundConfigurable(MarkdownReviewBundle.messag
             settings.renderMermaid != defaults.renderMermaid ||
             settings.renderMath != defaults.renderMath ||
             settings.customCssPath != defaults.customCssPath
+    }
+
+    /** Selects SMART Diff's page in the open Settings dialog; outside the dialog there is nothing to select. */
+    private fun openSmartDiffSettings(source: Component?) {
+        val dialog = source?.let { Settings.KEY.getData(DataManager.getInstance().getDataContext(it)) } ?: return
+        dialog.find(SmartDiffColors.SETTINGS_ID)?.let { dialog.select(it) }
     }
 
     /** The slider works in hundredths of the threshold. */

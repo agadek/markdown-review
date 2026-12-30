@@ -9,8 +9,9 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 ### Added
 
 - **Rate the plugin:** after 15 rendered diffs, spread over at least a week, a balloon asks whether you would rate
-  Markdown Review on JetBrains Marketplace. **Rate on Marketplace** opens the reviews page, **Remind Me Later** (or
-  closing the balloon) asks again in 30 days, and **Don't Ask Again** turns it off. It asks at most three times.
+  Markdown Review on JetBrains Marketplace. **Rate** opens the reviews page, **Later** (or closing the balloon) asks
+  again in 30 days, and **Don't ask again** turns it off. It asks at most three times, and never within 30 days after
+  SMART Diff asked for its own rating, so someone who uses both is asked at most once a month.
 
 ### Changed
 

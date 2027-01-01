@@ -1,9 +1,9 @@
 package pl.mdreview.ide
 
+import com.intellij.diff.DiffManagerEx
+import com.intellij.diff.impl.DiffRequestProcessor
 import com.intellij.diff.impl.DiffSettingsHolder
 import com.intellij.diff.impl.DiffSettingsHolder.DiffSettings
-import com.intellij.diff.tools.fragmented.UnifiedDiffTool
-import com.intellij.diff.tools.simple.SimpleDiffTool
 import com.intellij.diff.util.DiffPlaces
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
@@ -13,12 +13,13 @@ import com.intellij.openapi.startup.ProjectActivity
  * Makes the [DefaultViewer] setting decide which viewer a diff window opens with.
  *
  * IntelliJ picks the first viewer in its per-place tool order (`DiffSettings.diffToolsOrder`, one list of
- * class names per diff window kind) that can show the request; tools missing from the list follow in
- * registration order, and plugin tools come before the built-in text viewers. Choosing a viewer in a diff
- * window moves it to the top of that place's list, so the choice is remembered per window kind.
- * See `docs/adr/0001-default-diff-viewer.md`.
+ * class names per diff window kind) that can show the request. Unlisted tools follow the listed ones in registration
+ * order, plugin tools first (before the built-in text viewers). Choosing a viewer in a diff
+ * window puts it in the place of the viewer it replaces in that place's list, so the choice is remembered per window
+ * kind. See `docs/adr/0001-default-diff-viewer.md`.
  *
- * Our viewers accept only Markdown requests, so putting one first changes nothing for other files.
+ * Our viewers accept only Markdown requests, so moving them changes nothing for other files, and every other tool,
+ * such as another plugin's text viewer, keeps its rank.
  */
 object DefaultViewerOrder {
 
@@ -45,8 +46,6 @@ object DefaultViewerOrder {
 
     private val RENDERED_TOOLS = listOf(RenderedSideBySideTool::class.java, RenderedMergedTool::class.java)
         .map { it.canonicalName }
-    private val TEXT_TOOLS = listOf(SimpleDiffTool::class.java, UnifiedDiffTool::class.java)
-        .map { it.canonicalName }
 
     /** Applies the setting if it changed since it was last written into IntelliJ's diff settings. */
     fun syncWithSettings(settings: MarkdownReviewSettings = MarkdownReviewSettings.getInstance()) {
@@ -60,24 +59,34 @@ object DefaultViewerOrder {
         val places = KNOWN_PLACES.toMutableSet()
         ApplicationManager.getApplication().getService(DiffSettingsHolder::class.java)
             ?.state?.PLACES_MAP?.keys?.let(places::addAll)
+        val tools = if (viewer == DefaultViewer.TEXT) DiffManagerEx.getInstance().diffTools else null
         for (place in places) {
             val settings = DiffSettings.getSettings(place)
-            settings.diffToolsOrder = reorder(settings.diffToolsOrder, viewer)
+            settings.diffToolsOrder = if (tools == null) {
+                reorder(settings.diffToolsOrder, viewer)
+            } else {
+                textOrder(DiffRequestProcessor.getToolOrderFromSettings(settings, tools).map { it.javaClass.canonicalName })
+            }
         }
     }
 
-    /** New order for one place: [viewer] first, everything else in its current relative order. */
+    /**
+     * New saved order for one place when [viewer] is a rendered viewer: that viewer first, the rest of [current] in
+     * its relative order. For the text viewer it is [textOrder] of [current], which must then be the place's effective
+     * order: [apply] passes it.
+     */
     fun reorder(current: List<String>, viewer: DefaultViewer): List<String> = when (viewer) {
         DefaultViewer.RENDERED_SIDE_BY_SIDE -> moveToFront(current, RENDERED_TOOLS[0])
         DefaultViewer.RENDERED_MERGED -> moveToFront(current, RENDERED_TOOLS[1])
-        DefaultViewer.TEXT -> {
-            // Unlisted tools follow in registration order, where plugin tools come first, so a text viewer
-            // must be listed before ours for it to win.
-            val rest = current - RENDERED_TOOLS.toSet()
-            val withText = if (rest.any { it in TEXT_TOOLS }) rest else listOf(TEXT_TOOLS[0]) + rest
-            withText + RENDERED_TOOLS
-        }
+        DefaultViewer.TEXT -> textOrder(current)
     }
+
+    /**
+     * New saved order for the text viewer, from [effective], every tool in the order the place tries them now: our
+     * viewers move to the end, so a text viewer wins for Markdown and every other tool, such as another plugin's
+     * viewer, keeps its rank. Listing every tool matters, as an unlisted one would fall behind all listed ones.
+     */
+    fun textOrder(effective: List<String>): List<String> = (effective - RENDERED_TOOLS.toSet()) + RENDERED_TOOLS
 
     /**
      * Puts a rendered viewer first at [RENDERED_DIFF_PLACE] before the window opens: the one last chosen there, or

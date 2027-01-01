@@ -6,6 +6,8 @@ change notes on JetBrains Marketplace, so write each entry for the plugin's user
 
 ## [Unreleased]
 
+## [1.7.0] - 2027-01-01
+
 ### Added
 
 - **Rate the plugin:** after 15 rendered diffs, spread over at least a week, a balloon asks whether you would rate

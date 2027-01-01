@@ -64,3 +64,6 @@ setting as well.
 - `DiffSettingsHolder` lives in an `impl` package. `verifyPlugin` reports no internal API use for it, and the
   integration tests (`DefaultViewerOrderTest`) compute the effective order with `DiffRequestProcessor`'s own public
   method, so a change in the platform shows up in CI.
+- After Text is applied, a plugin viewer installed later ranks behind the built-in text viewers, also after switching
+  back to rendered: every listed tool comes before the unlisted ones, and Text has to list a text viewer. 1.6.0 had the
+  same limitation; it is accepted.
